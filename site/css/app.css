@@ -353,6 +353,7 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 .pr-dot.pr-c { background: var(--good); border-color: var(--good); }
 .pr-dot.pr-c2 { background: var(--good-soft); border-color: var(--good); }
 .pr-dot.pr-m { background: var(--bad); border-color: var(--bad); }
+.pr-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 70; }
 .pr-dot:hover { outline: 2px solid var(--fg-2); outline-offset: 1px; }
 @media (max-width: 520px) {
   .pr-bar { gap: 4px 12px; padding: 8px 12px; }

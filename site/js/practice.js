@@ -45,7 +45,43 @@
     }
     return rand(pool.sort((a, b) => Math.abs(a.d - S.level) - Math.abs(b.d - S.level)).slice(0, 10));
   }
-  const clampLevel = (S, v) => Math.round(Math.min(S.opts.d1, Math.max(S.opts.d0, v)) * 100) / 100;
+  // small canvas confetti burst; skipped when the system asks for reduced motion
+  function confetti() {
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* ignore */ }
+    const c = document.createElement('canvas');
+    c.className = 'pr-confetti';
+    c.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(c);
+    const dpr = window.devicePixelRatio || 1;
+    const W = innerWidth, H = innerHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const colors = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#7fb0f0'];
+    const parts = Array.from({ length: 140 }, () => ({
+      x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.35,
+      vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4,
+      w: 6 + Math.random() * 6, h: 4 + Math.random() * 4,
+      r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+      col: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    const t0 = performance.now();
+    const step = (t) => {
+      const age = t - t0;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 1400) / 600);
+      for (const p of parts) {
+        p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (age < 2000) requestAnimationFrame(step); else c.remove();
+    };
+    requestAnimationFrame(step);
+  }
+
+  const clampLevel =(S, v) => Math.round(Math.min(S.opts.d1, Math.max(S.opts.d0, v)) * 100) / 100;
 
   function poolName(o) {
     if (o.g.length) return o.g.map((g) => App.TAGS[g].name).join(', ');
@@ -223,6 +259,11 @@
             ${links.length ? '<div class="linklist" style="margin-top:10px">' + links.join('') + '</div>' : ''}
           </div>
         </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3 style="margin:0 0 8px">Notes</h3>
+          <textarea id="prNote" placeholder="Key idea, mistakes to avoid… (saved with this problem)">${esc(a.note || '')}</textarea>
+        </div>
       </div>`;
 
     App.renderMath($('#stmt', el));
@@ -301,6 +342,7 @@
       if (res.verdict === 'correct') {
         App.record(p.i, 'c', { lastTime: Math.round((Date.now() - cur.start) / 1000) });
         resolve(cur.tries ? 'c2' : 'c');
+        confetti();
         fb.innerHTML = '<div class="feedback ok"><b>Correct!</b> ' + (cur.tries ? 'Got it on try ' + (cur.tries + 1) + '.' : 'First try.') + ' ' + App.fmtTime((cur.end - cur.start) / 1000) + '.</div>';
         showAnswer();
         lockInputs();
@@ -320,6 +362,7 @@
           App.record(p.i, 'c');
           cur.pending = false;
           resolve(cur.tries ? 'c2' : 'c');
+          confetti();
           fb.innerHTML = '<div class="feedback ok"><b>Marked correct.</b></div>';
           lockInputs();
         });
@@ -333,6 +376,8 @@
       }
     };
 
+    let noteTimer;
+    $('#prNote', el).addEventListener('input', (e) => { clearTimeout(noteTimer); noteTimer = setTimeout(() => App.setNote(p.i, e.target.value), 400); });
     $('#checkBtn', el).addEventListener('click', check);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
     $('#giveBtn', el).addEventListener('click', () => {
