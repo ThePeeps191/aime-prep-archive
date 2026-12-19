@@ -1,0 +1,133 @@
+# AIME Prep Archive
+
+A local study site for AIME preparation. It holds **9,830 past problems** from the AIME and similar
+short-answer competitions. Every problem is tagged by topic and sub-topic and rated on a single 1–10
+difficulty scale anchored to AIME problem numbers.
+
+**To use it:** open `site/index.html` in a browser (double-click works). No server or install is needed,
+and it works offline. Your progress is saved in the browser's localStorage. Use **Progress → Export** to back it up.
+
+## What's inside
+
+| Contest | Years | Papers | Problems | With official answer |
+|---|---|---|---|---|
+| AIME (I & II) | 1983–2026 | 71 | 1,065 | 1,065 |
+| HMMT February | 1998–2026 | 187 | 2,551 | 2,202 |
+| HMMT November | 2008–2026 | 76 | 1,236 | 1,219 |
+| PUMaC | 2007–2025 | 175 | 1,096 | 790 |
+| CMIMC | 2016–2026 | 59 | 563 | 525 |
+| BMT | 2012–2026 | 118 | 1,135 | 970 |
+| SMT (incl. ASMT 2015–16) | 2011–2025 | 149 | 1,391 | 1,290 |
+| HK IMO Preliminary Selection | 2002–2025 | 24 | 473 | 391 |
+| Math Prize for Girls | 2009–2025 | 16 | 320 | 316 |
+| **Total** | | **875** | **9,830** | **8,768** |
+
+Proof-based rounds are excluded: power rounds, HMIC, PUMaC individual finals, CMIMC TCS and the Math Prize Olympiad. So are
+non-math events (integration bees, programming). Proof and estimation questions inside other rounds are
+tagged and hidden by default, with a toggle in Browse. Problems that a contest reused across rounds
+(PUMaC A/B overlap, HMMT general/subject reuse) are merged, and the problem page lists the other appearances.
+
+**Site features**
+- **Browse**: filter by contest, topic, sub-topic, difficulty range, year, and status (new, solved,
+  missed, starred). Full-text search. Filters live in the URL, so you can bookmark them.
+- **Problem page**: the original statement as an exact crop of the official PDF (diagrams included) or as
+  KaTeX-rendered LaTeX. It also has an answer checker (accepts `3/4`, `2\sqrt3`, `(1,2)`, …), a reveal button,
+  worked solutions (AoPS Wiki for AIME, Omni-MATH for ~2,100 HMMT problems), links to the official
+  solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper.
+- **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
+  range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty 0.25
+  after a first-try solve and lowers it 0.25 after a miss. You can retry a wrong answer, give up, or skip. The live
+  session survives a reload. Ending it saves it with per-problem results under Progress → Tests.
+  Practice replaced the old Topic drill: `#drill` links open Practice with the same topic or sub-topic selected,
+  and drill results saved earlier still open from Progress. Code: `site/js/practice.js`.
+- **Mock AIME**: 15 problems with integer answers 0–999 that follow the real AIME difficulty curve. Choose
+  real AIME problems, other contests, or both. Options: easier/harder, balanced topics, unseen problems
+  only, and a 3-hour timer that auto-submits.
+- **Handouts** *(currently switched off: set `App.HANDOUTS = true` in `site/js/core.js` to bring them back,
+  then rebuild the hosted copy)*: one per sub-topic (37). Each has key facts, techniques, common traps, two worked
+  examples with hidden solutions, and 12 practice problems from the archive in three tiers (warm-up,
+  core AIME, challenge). Practice picks favour AIME problems and strong keyword matches, with at most
+  two problems per contest per tier. The text lives in `pipeline/handouts/*.md`, so edit it there and
+  run `build_handouts.py`.
+- **Past papers**: every round in its original order, readable or sittable as a timed test.
+- **Progress**: solved counts by topic × difficulty, accuracy by topic, an activity calendar, test history,
+  a review queue of missed problems, and export/import.
+- Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
+
+## Difficulty scale (1–10)
+
+The scale is anchored to AIME positions: #1 ≈ 3.0, #5 ≈ 3.75, #8 ≈ 4.5, #12 ≈ 5.5, #15 ≈ 6.5. AIMEs before
+1994 are shifted 0.5 lower, and 1994–2005 0.25 lower. Other rounds are mapped onto the same scale from
+the problem's position in its round and a per-round range. Examples: HMMT Feb subject tests 4.0→7.5,
+HMMT Feb guts 3.0→6.5, HMMT Nov general 2.0→5.0, PUMaC A 3.5→6.5, PUMaC B 2.5→5.0, CMIMC 3.0→6.5,
+BMT/SMT subject tests 2.0→5.0, tiebreakers 4.0→5.5, HK Prelim 2.5→5.5, Math Prize for Girls 2.0→6.0. For HMMT problems Omni-MATH also
+rates, 25% of its rating is blended in. Treat ±0.5 as noise. Bands: Intro (<2.5), Warm-up AIME, Early
+AIME, Mid AIME, Late AIME, and Olympiad-level (≥6.5).
+
+## Topics
+
+There are 5 topics (Algebra, Combinatorics, Geometry, Number Theory, Calculus) and 36 keyword-based
+sub-topics. If a round covers a single subject (e.g. "HMMT Geometry"), that subject is the topic. Mixed
+rounds (AIME, guts, team, general, HK) use a TF-IDF + logistic-regression classifier trained on
+single-subject rounds plus Omni-MATH's labels (7,784 examples, ~79% cross-validated accuracy). For
+two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two.
+Calculus is only assigned when the statement uses calculus. Expect some misfiles.
+
+## Hosted copy
+
+A hosted copy runs at https://claude.ai/artifact/W5zjRfzyqArivRHREZqEM8. It is private to its owner
+until shared from its Share menu. `python pipeline/build_hosted.py <out-dir>` packages `site/` for it:
+one page with the CSS, KaTeX and app code inline, plus `data/problems.json`, `data/sol/*.json` and 31
+image packs (`data/img/pN.json`, base64 PNGs), about 116 MB. A single publish is capped at 64 MB, so
+republishing takes two calls.
+
+Differences from the local copy:
+- Links point to the official online PDFs, since the local PDF copies aren't uploaded.
+- Export shows copyable text, because hosted pages can't start downloads.
+- When the viewer is signed in to claude.ai, progress syncs to their private storage, so it follows them across devices.
+
+## Rebuilding the data
+
+```bash
+pip install -r pipeline/requirements.txt
+python pipeline/run_all.py              # downloads (~1,550 PDFs, ~320 MB, polite + cached) and builds
+python pipeline/run_all.py --no-fetch   # rebuild from data already downloaded
+```
+
+| Step | Script | Output |
+|---|---|---|
+| HuggingFace datasets | `fetch_datasets.py` | `data/raw/hf/` |
+| Crawl official archives | `catalog.py` | `data/work/catalog.json` |
+| Download PDFs | `fetch_pdfs.py` | `data/raw/pdf/<contest>/` |
+| Merge AIME sources | `ingest_datasets.py` | `data/work/aime.json` |
+| Split PDFs into problems | `extract_pdfs.py` | `site/img/**`, `data/work/pdf_problems.json` |
+| Coverage report | `qa.py` | console |
+| Classify, rate, write site data | `build.py` | `site/data/problems.js`, `site/data/sol/*.js` |
+| Handouts + practice sets | `build_handouts.py` | `site/data/handouts.js` |
+
+**Sources.** AIME text, answers and solutions come from public HuggingFace mirrors of the AoPS Wiki
+(zuom/AIME-solutions, di-zhang-fdu/AIME_1983_2024, allenai/aime-2022-2025, MathArena/aime_2025–2026,
+plus project-numina/aops for a few gaps). HMMT, PUMaC, CMIMC, BMT and SMT come from the official archives:
+hmmt.org, pumac.princeton.edu/archives, cmimc.com/archive, berkeley.mt/archives,
+stanfordmathtournament.org, and mathprize.atfoundation.org/experience/past-events. HK Prelim papers come from olimpicos.net/hk-prelim. Omni-MATH
+(KbsdJames/Omni-MATH) supplies LaTeX and solutions for HMMT.
+
+**How PDF splitting works.** Problem starts are found as the longest consistent `1., 2., 3., …` run at the
+left margin. Numbered instruction lists, answer sheets, sub-lists and page furniture are rejected. Each
+problem is cropped (text plus vector diagrams, stitched across page breaks). Answers are read from
+`Answer:` lines, boxed values, or answer tables in the official solutions. Scanned or broken PDFs (CMIMC
+2021, HK 2007/2008, HMMT 2000) fall back to pixel-based splitting.
+
+## Known limitations
+
+- Problem boundaries were found automatically. A crop can occasionally include a stray header line or miss
+  a trailing figure. The original PDF is always one click away.
+- About 11% of problems have no extracted answer: mostly proof-style team problems, PUMaC 2007–08 and
+  2024 (no published solutions), and old Word-generated HMMT PDFs. Answers that lost formatting (stacked
+  fractions, radicals) are shown as the official answer image. Where the PDF and Omni-MATH disagree
+  (10 problems), the site shows both and never auto-marks you wrong.
+- On integer answers where both exist, PDF answers matched Omni-MATH's 94% of the time even before
+  cleanup. Most mismatches were solution text on the same line, which the build strips.
+- Topics and difficulty are estimates (see above).
+- Problems are copyrighted by their competitions (MAA, HMMT, PUMaC, CMIMC, BMT, SMT, Advantage Testing Foundation, HKAGE/EDB). The
+  archive is for personal study. Don't republish it.

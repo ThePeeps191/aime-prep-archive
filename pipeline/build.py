@@ -1,0 +1,483 @@
+"""Assemble the final problem database for the website.
+
+Inputs (data/work): catalog.json, pdf_problems.json, aime.json and data/raw/hf/omni.jsonl
+Outputs (site/data):
+  problems.js        window.PREP_DATA = {meta, contests, topics, tags, problems}
+  sol/<contest>.js   worked solutions (LaTeX), loaded on demand by the problem page
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections import Counter, defaultdict
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.model_selection import cross_val_score
+
+from common import HF, SITE_DATA, WORK, read_json
+from taxonomy import ESTIMATION_RE, PROOF_RE, SUBTOPICS, TOPICS, keyword_hits, normalize, round_topics, subtopics
+
+CONTESTS = {
+    "AIME": {"name": "AIME", "full": "American Invitational Mathematics Examination",
+             "blurb": "15 problems, 3 hours, every answer an integer from 000 to 999."},
+    "HMMT": {"name": "HMMT February", "full": "Harvard–MIT Mathematics Tournament (February)",
+             "blurb": "The hardest of the big college-run tournaments: subject tests, team and guts rounds."},
+    "HMMT-Nov": {"name": "HMMT November", "full": "Harvard–MIT Mathematics Tournament (November)",
+                 "blurb": "The more accessible HMMT: general, theme, team and guts rounds."},
+    "PUMaC": {"name": "PUMaC", "full": "Princeton University Mathematics Competition",
+              "blurb": "Subject tests in A (harder) and B divisions, plus team and live rounds."},
+    "CMIMC": {"name": "CMIMC", "full": "Carnegie Mellon Informatics and Mathematics Competition",
+              "blurb": "Subject tests (incl. a computer-science flavoured round) and a team round."},
+    "BMT": {"name": "BMT", "full": "Berkeley Math Tournament",
+            "blurb": "Subject tests, individual/general, team and guts rounds."},
+    "SMT": {"name": "SMT", "full": "Stanford Math Tournament (incl. ASMT 2015–16)",
+            "blurb": "Subject tests, general, team and guts rounds."},
+    "HK-Prelim": {"name": "HK Prelim", "full": "IMO Hong Kong Preliminary Selection Contest",
+                  "blurb": "20 short-answer problems in 3 hours (bilingual paper)."},
+    "MPfG": {"name": "Math Prize for Girls", "full": "Math Prize for Girls (Advantage Testing Foundation)",
+             "blurb": "20 short-answer problems in 2.5 hours, from AMC 10 level up to late AIME."},
+}
+
+AIME_CURVE = [3.0, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0, 5.25, 5.5, 5.75, 6.0, 6.5]
+
+
+# ------------------------------------------------------------------ loading
+def pdf_records() -> list[dict]:
+    catalog = {p["id"]: p for p in read_json(WORK / "catalog.json")}
+    out = []
+    for paper in read_json(WORK / "pdf_problems.json", []):
+        meta = catalog[paper["id"]]
+        probs = paper["problems"]
+        for pr in probs:
+            rec = {
+                "id": f"{paper['id']}-{pr['n']}",
+                "paper": paper["id"],
+                "contest": meta["contest"],
+                "year": meta["year"],
+                "round": meta["round"],
+                "round_key": meta["round_key"],
+                "n": pr["n"],
+                "N": len(probs),
+                "latex": None,
+                "plain": pr["text"],
+                "img": pr.get("img"),
+                "answer": pr.get("answer"),
+                "answer_img": pr.get("answer_img"),
+                "pts": pr.get("pts"),
+                "sol_pdf": None,
+                "src_pdf": f"../data/raw/pdf/{meta['contest']}/{paper['id']}__problems.pdf#page={pr['page']}",
+                "src_url": meta["problems_url"],
+                "solutions": [],
+            }
+            if pr.get("sol_page") and meta.get("solutions_url"):
+                rec["sol_pdf"] = f"../data/raw/pdf/{meta['contest']}/{paper['id']}__solutions.pdf#page={pr['sol_page']}"
+                rec["sol_url"] = meta["solutions_url"]
+            elif meta.get("answers_url"):
+                rec["sol_url"] = meta["answers_url"]
+            out.append(rec)
+    return out
+
+
+def aime_records() -> list[dict]:
+    out = []
+    for p in read_json(WORK / "aime.json"):
+        y, part, n = p["year"], p["part"], p["n"]
+        label = f"AIME {part}".strip()
+        pid = f"aime-{y}{'-' + part.lower() if part else ''}"
+        wiki = (f"https://artofproblemsolving.com/wiki/index.php/{y}_AIME_{part}_Problems/Problem_{n}" if part
+                else f"https://artofproblemsolving.com/wiki/index.php/{y}_AIME_Problems/Problem_{n}")
+        out.append({
+            "id": f"{pid}-{n}", "paper": pid, "contest": "AIME", "year": y, "round": label, "round_key": part or "i",
+            "n": n, "N": 15, "latex": p["text"], "plain": None, "img": None, "answer": p["answer"],
+            "answer_img": None, "pts": None, "wiki": wiki, "solutions": p["solutions"],
+            "sol_source": "AoPS Wiki community solutions",
+        })
+    return out
+
+
+# ------------------------------------------------------------- omni-math
+def match_omni(recs: list[dict]) -> int:
+    """Attach Omni-MATH LaTeX statements/solutions/answers to HMMT problems cut from PDFs."""
+    rows = [json.loads(l) for l in open(HF / "omni.jsonl", encoding="utf-8")]
+    matched = 0
+    for src, contest in (("HMMT_2", "HMMT"), ("HMMT_11", "HMMT-Nov")):
+        omni = [r for r in rows if r["source"] == src]
+        pool = [r for r in recs if r["contest"] == contest and r.get("plain")]
+        if not omni or not pool:
+            continue
+        vec = TfidfVectorizer(token_pattern=r"[a-z]{2,}|\d+", sublinear_tf=True)
+        X = vec.fit_transform([normalize(r["plain"]) for r in pool] + [normalize(o["problem"]) for o in omni])
+        A, B = X[: len(pool)], X[len(pool):]
+        S = cosine_similarity(B, A)  # omni x pool
+        best_pool = S.argmax(axis=1)
+        best_omni = S.argmax(axis=0)
+        for oi, pi in enumerate(best_pool):
+            s = S[oi, pi]
+            if s < 0.55 or best_omni[pi] != oi:
+                continue
+            row = S[oi].copy()
+            row[pi] = 0
+            if row.max() > s - 0.08 and normalize(pool[row.argmax()]["plain"]) != normalize(pool[pi]["plain"]):
+                continue
+            r, o = pool[pi], omni[oi]
+            r["latex"] = o["problem"].strip()
+            r["omni_difficulty"] = o.get("difficulty")
+            r["omni_domain"] = (o.get("domain") or [""])[0]
+            if o.get("answer"):
+                r["answer_latex"] = str(o["answer"]).strip()
+            if o.get("solution"):
+                r["solutions"] = [o["solution"].strip()]
+                r["sol_source"] = "Omni-MATH (transcribed from the official HMMT solutions)"
+            matched += 1
+    return matched
+
+
+# ------------------------------------------------------------ classifier
+OMNI_DOMAIN = {"Algebra": "A", "Precalculus": "A", "Calculus": "X", "Geometry": "G", "Number Theory": "N",
+               "Discrete Mathematics": "C", "Applied Mathematics": "C"}
+
+
+def omni_label(domain: str) -> str | None:
+    parts = domain.split(" -> ")
+    if len(parts) > 2 and parts[1] == "Applied Mathematics" and "Word Problems" in parts[2]:
+        return "A"   # rates / work / mixture problems belong with algebra, not combinatorics
+    return OMNI_DOMAIN.get(parts[1]) if len(parts) > 1 else None
+
+
+def classify(recs: list[dict]) -> dict:
+    train_x, train_y = [], []
+    for r in recs:
+        codes = round_topics(r["round"]) if r["contest"] != "AIME" else None
+        r["round_codes"] = codes
+        if codes and len(codes) == 1:
+            train_x.append(normalize(r.get("latex") or r.get("plain") or ""))
+            train_y.append(codes)
+    for l in open(HF / "omni.jsonl", encoding="utf-8"):
+        o = json.loads(l)
+        lab = omni_label((o.get("domain") or [""])[0])
+        if lab:
+            train_x.append(normalize(o["problem"]))
+            train_y.append(lab)
+    vec = TfidfVectorizer(token_pattern=r"[a-z]{2,}", ngram_range=(1, 2), min_df=2, sublinear_tf=True, max_features=60000)
+    X = vec.fit_transform(train_x)
+    clf = LogisticRegression(C=6.0, max_iter=3000, class_weight="balanced")
+    cv = cross_val_score(clf, X, train_y, cv=5).mean()
+    clf.fit(X, train_y)
+    classes = list(clf.classes_)
+    P = clf.predict_proba(vec.transform([normalize(r.get("latex") or r.get("plain") or "") for r in recs]))
+    calc_re = re.compile(r"integral|\\int\b|∫|derivative|differentiab|\blim\b|\\lim|\blimit\b|d/dx|antiderivative|"
+                         r"tangent line|converge|taylor|\\infty.*\\sum|\bdx\b", re.I)
+    for r, p in zip(recs, P):
+        codes = r["round_codes"]
+        if codes and len(codes) == 1:
+            r["topic"] = codes
+            r["topic_conf"] = 1.0
+            continue
+        text = r.get("latex") or r.get("plain") or ""
+        # calculus only when the statement actually uses calculus (AIME never does)
+        calc_ok = r["contest"] != "AIME" and p[classes.index("X")] > 0.5 and bool(calc_re.search(text))
+        allowed = set(codes) if codes else set("ACGN") | ({"X"} if calc_ok else set())
+        scored = sorted(((p[classes.index(c)], c) for c in allowed if c in classes), reverse=True)
+        r["topic"] = scored[0][1]
+        r["topic_conf"] = round(float(scored[0][0] / max(1e-9, sum(s for s, _ in scored))), 2)
+        # when the chosen topic has no keyword support at all, let keyword evidence decide:
+        # one sub-topic hit overrides a weak call (<0.7), two hits override up to 0.85
+        if r["topic_conf"] < 0.85:
+            hits = {c: len(v) for c, v in keyword_hits(text).items() if c in allowed}
+            best = max(hits.items(), key=lambda kv: kv[1], default=(None, 0))
+            need = 1 if r["topic_conf"] < 0.7 else 2
+            if best[0] and best[0] != r["topic"] and best[1] >= need and hits.get(r["topic"], 0) == 0:
+                r["topic"] = best[0]
+                r["topic_conf"] = 0.5
+                r["topic_by_keywords"] = True
+    return {"cv_accuracy": round(float(cv), 3), "train_size": len(train_y), "label_counts": dict(Counter(train_y))}
+
+
+# ------------------------------------------------------------- difficulty
+def profile(r: dict) -> tuple[float, float]:
+    c, rnd, y = r["contest"], r["round"].lower(), r["year"]
+    tb = "tiebreaker" in rnd
+    if tb:
+        return (4.0, 5.5)
+    if c == "HMMT":
+        if "guts" in rnd:
+            return (3.0, 6.5)
+        if "team" in rnd:
+            return (4.0, 7.5)
+        if "general" in rnd:
+            return (2.5, 5.0)
+        return (4.0, 7.5) if y >= 2008 else (3.5, 6.5)
+    if c == "HMMT-Nov":
+        if "guts" in rnd:
+            return (2.0, 5.5)
+        if "team" in rnd:
+            return (3.0, 6.0)
+        if "theme" in rnd:
+            return (2.5, 5.0)
+        return (2.0, 5.0)
+    if c == "PUMaC":
+        if "team" in rnd:
+            return (3.0, 6.5)
+        if "live" in rnd:
+            return (3.0, 6.0)
+        return (3.5, 6.5) if rnd.endswith(" a") else (2.5, 5.0)
+    if c == "CMIMC":
+        return (3.0, 6.5)
+    if c in ("BMT", "SMT"):
+        if "team" in rnd:
+            return (2.0, 5.5)
+        if any(k in rnd for k in ("guts", "tournament")):
+            return (1.5, 5.0)
+        if any(k in rnd for k in ("general", "individual")):
+            return (1.5, 4.75)
+        if "advanced" in rnd:
+            return (2.5, 5.5)
+        return (2.0, 5.0)
+    if c == "HK-Prelim":
+        return (2.5, 5.5)
+    if c == "MPfG":
+        return (2.0, 6.0)
+    return (2.5, 5.5)
+
+
+def assign_difficulty(recs: list[dict]) -> None:
+    by_paper = defaultdict(list)
+    for r in recs:
+        by_paper[r["paper"]].append(r)
+    for paper, rs in by_paper.items():
+        rs.sort(key=lambda r: r["n"])
+        regular = [r for r in rs if not r.get("estimation")]
+        N = len(regular)
+        for k, r in enumerate(regular):
+            if r["contest"] == "AIME":
+                d = AIME_CURVE[min(14, r["n"] - 1)]
+                d += -0.5 if r["year"] <= 1993 else (-0.25 if r["year"] <= 2005 else 0)
+            else:
+                lo, hi = profile(r)
+                frac = k / max(1, N - 1)
+                d = lo + (hi - lo) * frac ** 0.9
+            if r.get("omni_difficulty"):
+                d = 0.75 * d + 0.25 * float(r["omni_difficulty"])
+            r["difficulty"] = round(min(9.5, max(1.0, d)), 1)
+        for r in rs:
+            if r.get("estimation"):
+                r["difficulty"] = 5.5 if r["contest"] == "HMMT" else 4.5
+
+
+# --------------------------------------------------------------- answers
+INT_RE = re.compile(r"^-?\d+$")
+
+
+def clean_pdf_answer(a: str | None) -> str | None:
+    """Drop solution prose that shares the answer's line: '330. Note that ...' -> '330'."""
+    if not a:
+        return a
+    a = a.strip().replace("−", "-").replace("–", "-")
+    a = re.split(r"\s+OR\s+|\s+or\s+(?=\S)", a)[0] if re.search(r"\s+OR\s+", a) else a
+    m = re.match(r"^(.{1,40}?)(?:\.\s+|\s+)(?=[A-Z][a-z]+\b.{10,})", a)
+    if m and m.group(1).strip(" ."):
+        a = m.group(1)
+    a = a.strip().rstrip(".").strip()
+    # still a sentence (several ordinary words)? then it is solution prose, not an answer
+    words = [w for w in re.findall(r"[A-Za-z]{3,}", a) if w.lower() not in
+             {"sqrt", "and", "or", "mod", "cos", "sin", "tan", "log", "the", "pi", "inf", "none", "yes", "no"}]
+    if len(words) >= 3 or len(a) > 60:
+        return None
+    return a or None
+
+
+def norm_answer(s: str | None) -> str:
+    s = str(s or "").strip().strip("$").replace("−", "-").replace("–", "-")
+    s = re.sub(r"\\boxed\{(.*)\}", r"\1", s)
+    s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2", s)
+    s = re.sub(r"\\sqrt\{([^{}]*)\}", r"√\1", s).replace("\\sqrt", "√")
+    s = re.sub(r"\\(left|right|,|!|cdot|times|text|mathrm)", "", s)
+    s = re.sub(r"[\s{}()$^_\\]", "", s).lower().replace("·", "").replace("×", "").replace("pi", "π")
+    return s.rstrip(".")
+
+
+def reconcile_answers(recs: list[dict]) -> dict:
+    """PDF answer vs Omni-MATH answer: keep both, flag disagreements so the site never auto-marks them wrong."""
+    stats = Counter()
+    for r in recs:
+        if r["contest"] == "AIME":
+            continue
+        r["answer"] = clean_pdf_answer(r.get("answer"))
+        pa, oa = r.get("answer"), r.get("answer_latex")
+        if pa and oa:
+            if norm_answer(pa) == norm_answer(oa):
+                stats["agree"] += 1
+            elif INT_RE.match(norm_answer(oa)) and INT_RE.match(norm_answer(pa)):
+                r["answer_conflict"] = True
+                stats["conflict"] += 1
+            else:
+                stats["format-differs"] += 1   # e.g. stacked fraction text vs LaTeX: trust the LaTeX
+    return dict(stats)
+
+
+def dedupe(recs: list[dict]) -> int:
+    """Remove repeated problems within one contest-year (PUMaC A/B overlap, HMMT 2011 combined tests)."""
+    groups = defaultdict(list)
+    for r in recs:
+        if r["contest"] != "AIME":
+            groups[(r["contest"], r["year"])].append(r)
+    drop = set()
+    for (c, y), rs in groups.items():
+        texts = [normalize(r.get("latex") or r.get("plain") or "") for r in rs]
+        idx = [i for i, t in enumerate(texts) if len(t) >= 60]
+        if len(idx) < 2:
+            continue
+        vec = TfidfVectorizer(token_pattern=r"[a-z]{2,}|\d+")
+        X = vec.fit_transform([texts[i] for i in idx])
+        S = cosine_similarity(X)
+        for a in range(len(idx)):
+            ra = rs[idx[a]]
+            if ra["id"] in drop:
+                continue
+            for b in range(a + 1, len(idx)):
+                rb = rs[idx[b]]
+                if rb["id"] in drop or S[a, b] < 0.93 or ra["paper"] == rb["paper"]:
+                    continue
+                # keep the copy from the harder/primary round (A division, earlier file), note the alias
+                keep, gone = (ra, rb)
+                if keep["round"].endswith(" B") and gone["round"].endswith(" A"):
+                    keep, gone = gone, keep
+                keep.setdefault("aka", []).append(f"{gone['round']} #{gone['n']}")
+                for k in ("answer", "answer_img", "answer_latex", "sol_pdf", "sol_url"):
+                    if not keep.get(k) and gone.get(k):
+                        keep[k] = gone[k]
+                drop.add(gone["id"])
+                if gone is ra:
+                    break
+    recs[:] = [r for r in recs if r["id"] not in drop]
+    return len(drop)
+
+
+# ------------------------------------------------------------------ write
+def answer_fields(r: dict) -> dict:
+    out = {}
+    disp = r.get("answer_latex") or r.get("answer")
+    if disp:
+        a = str(disp).strip().strip("$").strip()
+        a = a.replace("−", "-").replace("–", "-")
+        out["a"] = a
+        plain = re.sub(r"[\s,]", "", a)
+        if INT_RE.match(plain) and 0 <= int(plain) <= 999 and not r.get("estimation") and not r.get("answer_conflict"):
+            out["af"] = 1
+    if r.get("answer_conflict"):
+        out["ax"] = 1
+        out["a2"] = r.get("answer")
+    if r.get("answer_img"):
+        out["ai"] = r["answer_img"]
+    return out
+
+
+CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def sanitize(recs: list[dict]) -> None:
+    from ingest_datasets import fix_escapes
+    for r in recs:
+        for k in ("plain", "answer"):
+            if r.get(k):
+                r[k] = CTRL_RE.sub("", r[k])
+        if r.get("latex"):
+            r["latex"] = CTRL_RE.sub("", fix_escapes(r["latex"]))
+        if r.get("answer_latex"):
+            r["answer_latex"] = CTRL_RE.sub("", fix_escapes(r["answer_latex"]))
+        r["solutions"] = [CTRL_RE.sub("", fix_escapes(s)) for s in r.get("solutions") or []]
+
+
+def main():
+    recs = aime_records() + pdf_records()
+    print("records:", Counter(r["contest"] for r in recs))
+    n_omni = match_omni(recs)
+    print("omni-math matches:", n_omni)
+    sanitize(recs)
+    print("answer reconciliation:", reconcile_answers(recs))
+    for r in recs:
+        txt = r.get("latex") or r.get("plain") or ""
+        r["proof"] = bool(PROOF_RE.search(txt)) and not r.get("answer")
+        r["estimation"] = bool(ESTIMATION_RE.search(txt)) and r["contest"] != "AIME"
+    stats = classify(recs)
+    print("classifier:", stats, "| keyword overrides:", sum(1 for r in recs if r.get("topic_by_keywords")))
+    assign_difficulty(recs)
+    print("duplicates removed:", dedupe(recs))
+    for r in recs:
+        r["tags"] = subtopics(r.get("latex") or r.get("plain") or "", r["topic"], r.get("round_codes"))
+
+    tag_names = [s[0] for s in SUBTOPICS]
+    tag_topic = [s[1] for s in SUBTOPICS]
+    tag_index = {t: i for i, t in enumerate(tag_names)}
+    order = {c: i for i, c in enumerate(CONTESTS)}
+    recs.sort(key=lambda r: (order[r["contest"]], -r["year"], r["paper"], r["n"]))
+
+    problems, sols = [], defaultdict(dict)
+    for r in recs:
+        p = {"i": r["id"], "c": r["contest"], "y": r["year"], "r": r["round"], "q": r["paper"], "n": r["n"],
+             "t": r["topic"], "g": [tag_index[t] for t in r["tags"]], "d": r["difficulty"]}
+        if r.get("latex"):
+            p["x"] = r["latex"]
+        if r.get("plain") and not r.get("latex"):
+            p["p"] = r["plain"]
+        if r.get("img"):
+            p["m"] = r["img"]
+        p.update(answer_fields(r))
+        if r.get("pts"):
+            p["pt"] = r["pts"]
+        if r.get("aka"):
+            p["k"] = r["aka"]
+        flags = ("p" if r["proof"] else "") + ("e" if r["estimation"] else "")
+        if flags:
+            p["f"] = flags
+        if r.get("wiki"):
+            p["w"] = r["wiki"]
+        if r.get("sol_pdf"):
+            p["u"] = r["sol_pdf"]
+        if r.get("sol_url"):
+            p["o"] = r["sol_url"]
+        if r.get("src_pdf"):
+            p["sp"] = r["src_pdf"]
+        if r.get("src_url"):
+            p["so"] = r["src_url"]
+        if r.get("solutions"):
+            p["s"] = 1
+            sols[r["contest"]][r["id"]] = {"src": r.get("sol_source", ""), "list": r["solutions"]}
+        problems.append(p)
+
+    contests = {}
+    for k, v in CONTESTS.items():
+        rs = [r for r in recs if r["contest"] == k]
+        if not rs:
+            continue
+        contests[k] = {**v, "count": len(rs), "years": [min(r["year"] for r in rs), max(r["year"] for r in rs)],
+                       "papers": len({r["paper"] for r in rs})}
+    data = {
+        "meta": {"built": __import__("datetime").date.today().isoformat(), "count": len(problems),
+                 "classifier": stats, "omni_matches": n_omni},
+        "contests": contests,
+        "topics": TOPICS,
+        "tags": [{"name": n, "topic": t} for n, t in zip(tag_names, tag_topic)],
+        "problems": problems,
+    }
+    SITE_DATA.mkdir(parents=True, exist_ok=True)
+    js = "window.PREP_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    (SITE_DATA / "problems.js").write_text(js, encoding="utf-8")
+    sol_dir = SITE_DATA / "sol"
+    sol_dir.mkdir(exist_ok=True)
+    for c, d in sols.items():
+        body = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+        (sol_dir / f"{c.lower()}.js").write_text(
+            f"window.PREP_SOL = window.PREP_SOL || {{}}; Object.assign(window.PREP_SOL, {body});\n", encoding="utf-8")
+    print(f"wrote {len(problems)} problems ({len(js) / 1e6:.1f} MB); solutions for {sum(len(v) for v in sols.values())}")
+    print("topics:", Counter(r["topic"] for r in recs))
+    print("difficulty:", sorted(Counter(math.floor(r["difficulty"]) for r in recs).items()))
+    print("with answers:", sum(1 for p in problems if p.get("a")), " aime-format:", sum(1 for p in problems if p.get("af")))
+
+
+if __name__ == "__main__":
+    main()

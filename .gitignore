@@ -1,0 +1,19 @@
+# downloaded sources and intermediate build files: `python pipeline/run_all.py` recreates them
+data/raw/
+data/work/
+
+# default output of pipeline/build_hosted.py
+hosted/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

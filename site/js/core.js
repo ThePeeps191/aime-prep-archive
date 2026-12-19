@@ -1,0 +1,525 @@
+/* core.js: data access, persistent store, answer checking, rendering helpers, filtering */
+(function () {
+  'use strict';
+  const App = (window.App = {});
+  // HOSTED: served as a claude.ai artifact (data fetched as JSON, images packed, no local PDFs)
+  App.HOSTED = !!window.PREP_HOSTED;
+  // HANDOUTS: show the sub-topic handouts (nav link, pages, links). Set to true to bring them back;
+  // build_hosted.py reads this line and leaves the handout data out of the hosted copy when false.
+  App.HANDOUTS = false;
+
+  // ------------------------------------------------------------ indexing
+  // The data arrives either synchronously (local: data/problems.js) or via fetch (hosted),
+  // so everything that needs it is set up in setData().
+  let D = null;
+  let P = [];
+  const byId = new Map();
+  const byPaper = new Map();
+  const imgPack = new Map();
+  App.setData = function (data) {
+    D = data;
+    App.data = D;
+    P = D.problems;
+    P.forEach((p, idx) => {
+      p._idx = idx;
+      byId.set(p.i, p);
+      if (!byPaper.has(p.q)) byPaper.set(p.q, []);
+      byPaper.get(p.q).push(p);
+      if (p.mp != null) {
+        if (p.m) imgPack.set(p.m, p.mp);
+        if (p.ai) imgPack.set(p.ai, p.mp);
+      }
+    });
+    byPaper.forEach((list) => list.sort((a, b) => a.n - b.n));
+    App.P = P;
+    App.TAGS = D.tags;
+    App.TOPICS = D.topics;
+    App.CONTESTS = D.contests;
+    App.CONTEST_KEYS = Object.keys(D.contests);
+    const roundsPer = {};
+    P.forEach((p) => { (roundsPer[p.c] = roundsPer[p.c] || new Set()).add(p.r); });
+    App.singleRound = (c) => c !== 'AIME' && roundsPer[c] && roundsPer[c].size === 1;
+  };
+  App.byId = byId;
+  App.byPaper = byPaper;
+
+  App.AIME_CURVE = [3.0, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0, 5.25, 5.5, 5.75, 6.0, 6.5];
+  App.BANDS = [
+    { max: 2.5, key: 1, name: 'Intro', desc: 'AMC 10 early/middle' },
+    { max: 3.5, key: 2, name: 'Warm-up AIME', desc: 'AMC 12 late, AIME #1–3' },
+    { max: 4.5, key: 3, name: 'Early AIME', desc: 'AIME #4–8' },
+    { max: 5.5, key: 4, name: 'Mid AIME', desc: 'AIME #9–12' },
+    { max: 6.5, key: 5, name: 'Late AIME', desc: 'AIME #13–15' },
+    { max: 99, key: 6, name: 'Olympiad-level', desc: 'Harder than AIME #15' },
+  ];
+  App.band = (d) => App.BANDS.find((b) => d < b.max) || App.BANDS[5];
+  App.aimeEquiv = (d) => {
+    let best = 1;
+    let bd = 99;
+    App.AIME_CURVE.forEach((v, i) => {
+      if (Math.abs(v - d) < bd) { bd = Math.abs(v - d); best = i + 1; }
+    });
+    if (d < 2.75) return 'below AIME #1';
+    if (d > 7) return 'beyond AIME #15';
+    return '≈ AIME #' + best;
+  };
+
+  // ------------------------------------------------------------ store
+  const KEY = 'aimeprep.v1';
+  function emptyState() {
+    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system' }, activity: {} };
+  }
+  let state;
+  try {
+    state = Object.assign(emptyState(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+  } catch (e) {
+    state = emptyState();
+  }
+  state.settings = Object.assign(emptyState().settings, state.settings || {});
+  let saveTimer = null;
+  App.state = state;
+  App.saveLocal = function () {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* blocked or full: account sync may still hold it */ }
+  };
+  App.save = function () {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(App.saveLocal, 120);
+    if (App.sync && App.sync.schedule) App.sync.schedule();
+  };
+  App.today = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  App.att = (id) => state.attempts[id];
+  App.record = function (id, status, extra) {
+    // status: c = correct, w = wrong, r = revealed (gave up), v = viewed
+    const a = state.attempts[id] || { n: 0, first: Date.now() };
+    const rank = { v: 0, r: 1, w: 2, c: 3 };
+    if (status === 'c' || status === 'w') {
+      a.n = (a.n || 0) + 1;
+      if (a.s !== 'c' || status === 'c') a.s = status;
+      if (status === 'c' && !a.solvedAt) a.solvedAt = Date.now();
+      state.activity[App.today()] = (state.activity[App.today()] || 0) + 1;
+    } else if (!a.s || rank[status] > rank[a.s]) {
+      a.s = status;
+    }
+    a.t = Date.now();
+    Object.assign(a, extra || {});
+    state.attempts[id] = a;
+    App.save();
+    return a;
+  };
+  App.setStar = function (id, on) {
+    const a = state.attempts[id] || { n: 0, first: Date.now(), s: 'v' };
+    a.star = on ? 1 : 0;
+    state.attempts[id] = a;
+    App.save();
+  };
+  App.setNote = function (id, note) {
+    const a = state.attempts[id] || { n: 0, first: Date.now(), s: 'v' };
+    a.note = String(note || "").slice(0, 2000);
+    state.attempts[id] = a;
+    App.save();
+  };
+
+  // ------------------------------------------------------------ helpers
+  App.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  App.$ = (sel, root) => (root || document).querySelector(sel);
+  App.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  App.shuffle = function (arr, seed) {
+    const a = arr.slice();
+    let s = seed == null ? Math.random() * 1e9 : seed;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor((seed == null ? Math.random() : rnd()) * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  App.toast = function (msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(App._toastT);
+    App._toastT = setTimeout(() => t.classList.remove('show'), 2200);
+  };
+  App.fmtTime = function (sec) {
+    sec = Math.max(0, Math.round(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  };
+  App.contestName = (c) => (D.contests[c] ? D.contests[c].name : c);
+  // contests with a single round per year (Math Prize, HK Prelim) don't repeat the round name in titles
+  // (App.singleRound is defined in setData)
+  App.title = (p) => App.contestName(p.c) + ' ' + p.y + (p.c === 'AIME' ? (p.r !== 'AIME' ? ' ' + p.r.replace('AIME ', '') : '') : App.singleRound(p.c) ? '' : ' · ' + p.r) + ' #' + p.n;
+  App.shortTitle = (p) => (p.c === 'AIME' ? p.y + ' ' + p.r : App.contestName(p.c) + ' ' + p.y + (App.singleRound(p.c) ? '' : ' ' + p.r)) + ' #' + p.n;
+
+  App.pips = function (key) {
+    let h = '<span class="pips" aria-hidden="true">';
+    for (let i = 1; i <= 6; i++) h += '<i' + (i <= key ? ' class="on"' : '') + '></i>';
+    return h + '</span>';
+  };
+  App.diffBadge = function (d, withLabel) {
+    const b = App.band(d);
+    return '<span class="diff" title="Difficulty ' + d.toFixed(1) + ' / 10: ' + b.name + ' (' + App.aimeEquiv(d) + ')">' + App.pips(b.key) +
+      d.toFixed(1) + (withLabel ? ' <span class="lbl">' + b.name + '</span>' : '') + '</span>';
+  };
+  App.topicChip = (t) => '<span class="chip topic topic-' + t + '">' + App.esc(D.topics[t]) + '</span>';
+  App.statusPill = function (id) {
+    const a = state.attempts[id];
+    if (!a || !a.s) return '';
+    const txt = { c: 'Solved', w: 'Missed', r: 'Revealed', v: 'Seen' }[a.s];
+    return '<span class="status-pill st-' + a.s + '">' + txt + '</span>' + (a.star ? ' <span class="star" title="Starred">★</span>' : '');
+  };
+
+  // ------------------------------------------------------------ math rendering
+  const ASY_RE = /\[asy\][\s\S]*?\[\/asy\]/g;
+  App.prepLatex = function (text, wikiUrl) {
+    let t = App.esc(text || '');
+    t = t.replace(ASY_RE, () => '\u0000ASY\u0000');
+    t = t.replace(/\\(begin|end)\{(eqnarray\*?)\}/g, '\\$1{aligned}');
+    const note = wikiUrl
+      ? '<a class="asy-note" href="' + App.esc(wikiUrl) + '" target="_blank" rel="noopener">Diagram: view it on the AoPS Wiki ↗</a>'
+      : '<span class="asy-note">[diagram omitted]</span>';
+    return t.replace(/\u0000ASY\u0000/g, note);
+  };
+  App.renderMath = function (el) {
+    if (!el || !window.renderMathInElement) return;
+    try {
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '\\begin{align*}', right: '\\end{align*}', display: true },
+          { left: '\\begin{align}', right: '\\end{align}', display: true },
+          { left: '\\begin{aligned}', right: '\\end{aligned}', display: true },
+          { left: '\\begin{gather*}', right: '\\end{gather*}', display: true },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '$', right: '$', display: false },
+        ],
+        throwOnError: false,
+        strict: 'ignore',
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'input'],
+      });
+    } catch (e) { /* leave raw text */ }
+  };
+  // inline answer: wrap bare LaTeX in $..$ so it renders
+  App.answerHTML = function (a) {
+    if (a == null) return '';
+    const s = String(a).trim();
+    if (/^\$.*\$$/.test(s)) return App.esc(s);
+    if (/[\\^_{}]/.test(s)) return '$' + App.esc(s) + '$';
+    return App.esc(s);
+  };
+
+  // ------------------------------------------------------------ answer checking
+  function normAns(s) {
+    s = String(s == null ? '' : s).trim();
+    s = s.replace(/^\$+|\$+$/g, '');
+    s = s.replace(/\\boxed\{([^{}]*)\}/g, '$1');
+    s = s.replace(/\\(left|right|displaystyle|,|;|!|:|quad|qquad)/g, '');
+    s = s.replace(/\\[dt]frac/g, '\\frac');
+    s = s.replace(/\\text(rm|bf)?\{([^{}]*)\}/g, '$2').replace(/\\mathrm\{([^{}]*)\}/g, '$1');
+    s = s.replace(/[−–—]/g, '-').replace(/[·×]|\\cdot|\\times/g, '*');
+    s = s.replace(/\\pi|π/g, 'pi').replace(/\\infty|∞/g, 'inf');
+    s = s.replace(/\^\s*\\circ|°|\\circ|degrees?/g, '');
+    for (let k = 0; k < 4; k++) {
+      s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))');
+      s = s.replace(/\\frac\s*(\d)\s*(\d)/g, '(($1)/($2))');
+      s = s.replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g, '(($2)^(1/($1)))');
+      s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, 'sqrt($1)');
+      s = s.replace(/\\sqrt\s*(\d+|[a-z])/g, 'sqrt($1)');
+    }
+    s = s.replace(/√\s*\(([^()]*)\)/g, 'sqrt($1)').replace(/√\s*(\d+|[a-z])/g, 'sqrt($1)');
+    s = s.replace(/[{}]/g, (c) => (c === '{' ? '(' : ')'));
+    s = s.replace(/\s+/g, '').toLowerCase();
+    s = s.replace(/,(?=\d{3}(\D|$))/g, ''); // 1,234 -> 1234
+    return s;
+  }
+  App.normAns = normAns;
+
+  // tiny safe evaluator: numbers, + - * / ^, parentheses, sqrt, pi, e, implicit multiplication
+  function evalExpr(src) {
+    let s = src;
+    if (!/^[0-9a-z.+\-*/^()]+$/.test(s)) return null;
+    if (/[a-z]/.test(s.replace(/sqrt|pi|e/g, ''))) return null;
+    let i = 0;
+    const peek = () => s[i];
+    function parseExpr() {
+      let v = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        const op = s[i++];
+        const r = parseTerm();
+        v = op === '+' ? v + r : v - r;
+      }
+      return v;
+    }
+    function parseTerm() {
+      let v = parseFactor();
+      for (;;) {
+        const c = peek();
+        if (c === '*' || c === '/') {
+          i++;
+          const r = parseFactor();
+          v = c === '*' ? v * r : v / r;
+        } else if (c && (/[0-9(.]/.test(c) || s.startsWith('sqrt', i) || s.startsWith('pi', i) || c === 'e')) {
+          v = v * parseFactor(); // implicit multiplication
+        } else break;
+      }
+      return v;
+    }
+    function parseFactor() {
+      let v = parseUnary();
+      if (peek() === '^') {
+        i++;
+        v = Math.pow(v, parseFactor());
+      }
+      return v;
+    }
+    function parseUnary() {
+      if (peek() === '-') { i++; return -parseUnary(); }
+      if (peek() === '+') { i++; return parseUnary(); }
+      return parseAtom();
+    }
+    function parseAtom() {
+      if (s.startsWith('sqrt', i)) { i += 4; return Math.sqrt(parseAtom()); }
+      if (s.startsWith('pi', i)) { i += 2; return Math.PI; }
+      if (peek() === 'e') { i++; return Math.E; }
+      if (peek() === '(') {
+        i++;
+        const v = parseExpr();
+        if (peek() !== ')') throw new Error('paren');
+        i++;
+        return v;
+      }
+      const m = /^\d*\.?\d+(e[+-]?\d+)?/.exec(s.slice(i));
+      if (!m) throw new Error('num');
+      i += m[0].length;
+      return parseFloat(m[0]);
+    }
+    try {
+      const v = parseExpr();
+      if (i !== s.length || !isFinite(v)) return null;
+      return v;
+    } catch (e) {
+      return null;
+    }
+  }
+  App.evalExpr = evalExpr;
+
+  // Returns {verdict: 'correct' | 'wrong' | 'unsure'}
+  App.checkAnswer = function (p, input) {
+    if (!p.a) return { verdict: 'unsure' };
+    if (p.ax) {
+      // the two sources disagree: accept either, never mark wrong automatically
+      const a1 = App.checkAnswer(Object.assign({}, p, { ax: 0 }), input).verdict;
+      const a2 = p.a2 ? App.checkAnswer(Object.assign({}, p, { ax: 0, a: p.a2 }), input).verdict : 'unsure';
+      return { verdict: a1 === 'correct' || a2 === 'correct' ? 'correct' : 'unsure' };
+    }
+    const want = normAns(p.a);
+    const got = normAns(input);
+    if (!got) return { verdict: 'unsure' };
+    if (/^-?\d+$/.test(want)) {
+      // integer official answers are reliable: any other number is wrong
+      const gi = evalExpr(got);
+      if (gi === null) return { verdict: 'unsure' };
+      return { verdict: Math.abs(gi - parseInt(want, 10)) < 1e-9 ? 'correct' : 'wrong' };
+    }
+    if (want === got) return { verdict: 'correct' };
+    // compare as sets of comma-separated values (order-insensitive), e.g. "(505,1212)"
+    const strip = (x) => x.replace(/^\((.*)\)$/, '$1');
+    if (strip(want) === strip(got)) return { verdict: 'correct' };
+    const wv = evalExpr(want);
+    const gv = evalExpr(got);
+    if (wv !== null && gv !== null) {
+      return { verdict: Math.abs(wv - gv) <= 1e-9 * Math.max(1, Math.abs(wv)) ? 'correct' : (p.x ? 'wrong' : 'unsure') };
+    }
+    const wl = strip(want).split(',').map((x) => evalExpr(x) ?? x).sort().join('|');
+    const gl = strip(got).split(',').map((x) => evalExpr(x) ?? x).sort().join('|');
+    if (wl === gl) return { verdict: 'correct' };
+    return { verdict: 'unsure' };
+  };
+
+  // ------------------------------------------------------------ search & filters
+  function searchText(p) {
+    if (p._s) return p._s;
+    const tags = (p.g || []).map((g) => D.tags[g].name).join(' ');
+    p._s = (App.contestName(p.c) + ' ' + p.c + ' ' + p.y + ' ' + p.r + ' ' + tags + ' ' + D.topics[p.t] + ' ' + (p.x || p.p || '')).toLowerCase();
+    return p._s;
+  }
+  App.defaultFilters = () => ({
+    q: '', c: [], t: [], g: [], d0: 1, d1: 10, y0: '', y1: '', st: 'all', ans: false, af: false,
+    sort: 'default', page: 1,
+  });
+  App.filterProblems = function (f) {
+    const terms = (f.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const cs = new Set(f.c || []);
+    const ts = new Set(f.t || []);
+    const gs = (f.g || []).map(Number);
+    const y0 = f.y0 ? +f.y0 : -1;
+    const y1 = f.y1 ? +f.y1 : 9999;
+    const hideProof = state.settings.hideProof;
+    const hideEst = state.settings.hideEst;
+    let out = P.filter((p) => {
+      if (cs.size && !cs.has(p.c)) return false;
+      if (ts.size && !ts.has(p.t)) return false;
+      if (p.d < f.d0 - 1e-9 || p.d > f.d1 + 1e-9) return false;
+      if (p.y < y0 || p.y > y1) return false;
+      if (gs.length && !gs.some((g) => (p.g || []).includes(g))) return false;
+      if (hideProof && p.f && p.f.includes('p')) return false;
+      if (hideEst && p.f && p.f.includes('e')) return false;
+      if (f.ans && !p.a) return false;
+      if (f.af && !p.af) return false;
+      if (f.st && f.st !== 'all') {
+        const a = state.attempts[p.i];
+        const s = a && a.s;
+        if (f.st === 'unsolved' && s === 'c') return false;
+        if (f.st === 'new' && a && a.s && a.s !== 'v') return false;
+        if (f.st === 'solved' && s !== 'c') return false;
+        if (f.st === 'wrong' && s !== 'w' && s !== 'r') return false;
+        if (f.st === 'starred' && !(a && a.star)) return false;
+      }
+      if (terms.length) {
+        const s = searchText(p);
+        for (const t of terms) if (!s.includes(t)) return false;
+      }
+      return true;
+    });
+    if (f.sort === 'easy') out.sort((a, b) => a.d - b.d || a._idx - b._idx);
+    else if (f.sort === 'hard') out.sort((a, b) => b.d - a.d || a._idx - b._idx);
+    else if (f.sort === 'new') out.sort((a, b) => b.y - a.y || a._idx - b._idx);
+    else if (f.sort === 'old') out.sort((a, b) => a.y - b.y || a._idx - b._idx);
+    else if (f.sort === 'random') out = App.shuffle(out, f.seed || 7);
+    return out;
+  };
+  // filters <-> query string
+  App.filtersToQS = function (f) {
+    const d = App.defaultFilters();
+    const parts = [];
+    Object.keys(d).forEach((k) => {
+      const v = f[k];
+      if (v == null) return;
+      if (Array.isArray(v)) { if (v.length) parts.push(k + '=' + encodeURIComponent(v.join(','))); }
+      else if (v !== d[k] && v !== '') parts.push(k + '=' + encodeURIComponent(v));
+    });
+    if (f.seed && f.sort === 'random') parts.push('seed=' + f.seed);
+    return parts.join('&');
+  };
+  App.qsToFilters = function (qs) {
+    const f = App.defaultFilters();
+    new URLSearchParams(qs || '').forEach((v, k) => {
+      if (k === 'seed') { f.seed = +v; return; }
+      if (!(k in f)) return;
+      if (Array.isArray(f[k])) f[k] = v ? v.split(',') : [];
+      else if (typeof f[k] === 'number') f[k] = +v;
+      else if (typeof f[k] === 'boolean') f[k] = v === 'true' || v === '1';
+      else f[k] = v;
+    });
+    return f;
+  };
+
+  // list context for prev/next on the problem page
+  App.setListContext = function (ids, label, href) {
+    try { sessionStorage.setItem('aimeprep.list', JSON.stringify({ ids: ids.slice(0, 5000), label, href })); } catch (e) { /* ignore */ }
+  };
+  App.getListContext = function () {
+    try { return JSON.parse(sessionStorage.getItem('aimeprep.list') || 'null'); } catch (e) { return null; }
+  };
+
+  // lazily load worked solutions for a contest: a <script> locally (works from file://), fetch() when hosted
+  const solLoads = {};
+  App.loadSolutions = function (contest) {
+    if (solLoads[contest]) return solLoads[contest];
+    if (App.HOSTED) {
+      solLoads[contest] = fetch('data/sol/' + contest.toLowerCase() + '.json')
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
+      return solLoads[contest];
+    }
+    solLoads[contest] = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'data/sol/' + contest.toLowerCase() + '.js';
+      s.onload = () => resolve(window.PREP_SOL || {});
+      s.onerror = () => resolve(window.PREP_SOL || {});
+      document.head.appendChild(s);
+    });
+    return solLoads[contest];
+  };
+
+  // sub-topic handouts (data/handouts.js locally, data/handouts.json hosted), loaded on first use
+  let handoutLoad = null;
+  App.loadHandouts = function () {
+    if (handoutLoad) return handoutLoad;
+    if (App.HOSTED) {
+      handoutLoad = fetch('data/handouts.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    } else {
+      handoutLoad = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'data/handouts.js';
+        s.onload = () => resolve(window.PREP_HANDOUTS || null);
+        s.onerror = () => resolve(null);
+        document.head.appendChild(s);
+      });
+    }
+    handoutLoad.then((h) => { if (!h) handoutLoad = null; });   // allow a retry after a failed load
+    return handoutLoad;
+  };
+  App.tagSlug = (name) => name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  // ------------------------------------------------------------ images
+  // Locally an <img> points at site/img/... . Hosted, images live in JSON packs of base64 PNGs
+  // (data/img/pN.json); the tag carries data-pimg and a MutationObserver fills in a data: URI.
+  App.imgTag = function (path, cls, alt) {
+    if (!path) return '';
+    if (App.HOSTED) return '<img class="' + cls + '" data-pimg="' + App.esc(path) + '" alt="' + App.esc(alt || '') + '">';
+    return '<img class="' + cls + '" loading="lazy" src="' + App.esc(path) + '" alt="' + App.esc(alt || '') + '">';
+  };
+  const packLoads = {};
+  function loadPack(k) {
+    if (!packLoads[k]) {
+      packLoads[k] = fetch('data/img/p' + k + '.json').then((r) => (r.ok ? r.json() : {})).catch(() => {
+        delete packLoads[k]; // allow a retry on the next render
+        return {};
+      });
+    }
+    return packLoads[k];
+  }
+  App.hydrateImages = function (root) {
+    (root || document).querySelectorAll('img[data-pimg]').forEach((img) => {
+      const path = img.getAttribute('data-pimg');
+      img.removeAttribute('data-pimg');
+      const k = imgPack.get(path);
+      if (k == null) { img.alt = 'Image unavailable'; return; }
+      img.classList.add('img-loading');
+      loadPack(k).then((pack) => {
+        img.classList.remove('img-loading');
+        if (pack[path]) img.src = 'data:image/png;base64,' + pack[path];
+        else img.alt = 'Image unavailable';
+      });
+    });
+  };
+  if (App.HOSTED && window.MutationObserver) {
+    new MutationObserver((muts) => {
+      for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) App.hydrateImages(n.matches && n.matches('img[data-pimg]') ? n.parentNode : n);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  // statement HTML for a problem: LaTeX text, original image, or extracted text
+  App.statementHTML = function (p, mode) {
+    if (mode === 'text' && p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w) + '</div>';
+    if (p.m && mode !== 'text') return App.imgTag(p.m, 'stmt-img', App.title(p));
+    if (p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w) + '</div>';
+    return '<div class="statement">' + App.esc(p.p || '(statement unavailable)') + '</div>';
+  };
+  App.previewText = function (p) {
+    const t = (p.x || p.p || '').replace(ASY_RE, ' [diagram] ');
+    if (t.length <= 420) return t;
+    // cut at a word boundary outside of $...$ math so KaTeX still parses
+    let cut = t.lastIndexOf(' ', 420);
+    const dollars = (t.slice(0, cut).match(/\$/g) || []).length;
+    if (dollars % 2) cut = t.lastIndexOf('$', cut);
+    return t.slice(0, Math.max(0, cut)) + ' …';
+  };
+})();

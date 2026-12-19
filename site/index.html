@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIME Prep Archive</title>
+  <meta name="description" content="Past problems from AIME, HMMT, PUMaC, CMIMC, BMT, SMT, Math Prize for Girls and the HK IMO Preliminary, sorted by topic and difficulty.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4e8c'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='34' text-anchor='middle' fill='white'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // apply saved theme before first paint
+    try {
+      var s = JSON.parse(localStorage.getItem('aimeprep.v1') || '{}');
+      var th = s.settings && s.settings.theme;
+      if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th);
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/">
+        <span class="brand-mark" aria-hidden="true">∑</span>
+        <span class="brand-text">AIME Prep <span class="brand-sub">Archive</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false">☰</button>
+      <nav class="nav" id="nav">
+        <a href="#/browse" data-nav="browse">Browse</a>
+        <a href="#/topics" data-nav="topics">Topics</a>
+        <a href="#/handouts" data-nav="handouts">Handouts</a>
+        <a href="#/papers" data-nav="papers">Past papers</a>
+        <a href="#/practice" data-nav="practice">Practice</a>
+        <a href="#/mock" data-nav="mock">Mock AIME</a>
+        <a href="#/progress" data-nav="progress">Progress</a>
+        <a href="#/about" data-nav="about">About</a>
+      </nav>
+      <div class="topbar-tools">
+        <button class="icon-btn" id="randomBtn" title="Random problem (shortcut: g r)">Random</button>
+        <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+      </div>
+    </div>
+  </header>
+  <main id="app" class="app" tabindex="-1">
+    <div class="loading">Loading problem database…</div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="data/problems.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/tests.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/handouts.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
