@@ -75,14 +75,34 @@ Calculus is only assigned when the statement uses calculus. Expect some misfiles
 
 ## Vercel
 
-`site/` deploys to Vercel as a plain static site with no build step, straight from the GitHub repo. Every push
-to `main` redeploys it. Project settings: **Root Directory `site`**, Framework Preset **Other**, no build or
-install command. `site/vercel.json` also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~127 MB,
-so deploy through the Git integration, not `vercel deploy`.
+`site/` deploys to Vercel straight from the GitHub repo, with no build step. Every push to `main` redeploys it.
+Project settings: **Root Directory `site`**, Framework Preset **Other**, no build or install command. `site/vercel.json`
+also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~127 MB, so deploy through the Git integration,
+not `vercel deploy`.
 
-- The site is public, but it asks search engines not to index it (`X-Robots-Tag: noindex` in `site/vercel.json`,
-  plus `site/robots.txt`), because the problems belong to their competitions.
-- Progress is saved in each visitor's browser (localStorage). Export/Import works as in the local copy.
+**Sign-in.** `site/middleware.js` (Vercel Routing Middleware) runs before every request: pages, problem data, images
+and the API. It asks for a username and password with the browser's built-in HTTP Basic prompt. Logins come from the
+`AUTH_USERS` environment variable, as `name:password,name2:password2`. Names may use letters, digits and `.` `_` `-`.
+Passwords may contain anything except `,`. Without `AUTH_USERS`, the site refuses every request (503) instead of
+opening up. To change logins, edit the variable and redeploy. Basic auth has no sign-out button: the browser
+remembers the login until it closes.
+
+**Progress on the server.** `site/api/progress.js` keeps each login's progress (attempts, stars, notes, tests,
+activity calendar) in Redis. It needs an Upstash Redis database connected to the project
+(Vercel → Storage / Marketplace → Upstash Redis), which adds `KV_REST_API_URL` + `KV_REST_API_TOKEN` or
+`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Both pairs work. The browser keeps working from localStorage and
+syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer attempt
+wins and tests are combined. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
+each other's work. A tab that comes back into view picks up what other devices saved. Settings (theme, level) and an
+unfinished Practice session stay per browser. Progress → Reset clears the server copy too.
+
+**Try it locally.** `AUTH_USERS="me:some-password" node dev/server.mjs` serves `site/` on http://127.0.0.1:3000 through
+the same middleware and API, with an in-memory Redis that is lost on exit. Set `KV_REST_API_URL`/`KV_REST_API_TOKEN` to
+use a real database instead. Opening `site/index.html` as a file, or serving it with a plain static server, still works
+with no login and browser-only progress.
+
+- Search engines are asked not to index the site (`X-Robots-Tag: noindex` in `site/vercel.json`, plus
+  `site/robots.txt`).
 - Links to the local PDF copies are shown only when `index.html` is opened as a file from a full checkout.
   On the web, only the official online PDF links appear.
 

@@ -518,7 +518,7 @@
     const withAns = App.P.filter((p) => p.a).length;
     el.innerHTML = `<div class="prose">
       <h1>About this archive</h1>
-      <p>A study site for AIME preparation. It brings together past problems from the AIME and from similar short-answer competitions, sorted by topic and placed on one difficulty scale. It runs entirely in your browser, and your progress is stored locally (localStorage).</p>
+      <p>A study site for AIME preparation. It brings together past problems from the AIME and from similar short-answer competitions, sorted by topic and placed on one difficulty scale. It runs in your browser, and your progress is saved there (localStorage). Where you are signed in, it is also kept on the server for your account.</p>
       <table class="tbl"><thead><tr><th>Contest</th><th class="num">Years</th><th class="num">Papers</th><th class="num">Problems</th></tr></thead><tbody>${counts}</tbody></table>
       <p class="hint">${App.P.length.toLocaleString()} problems in total, ${withAns.toLocaleString()} with an official answer. Built ${esc(m.built)}.</p>
       <h2>Where the problems come from</h2>
@@ -541,7 +541,7 @@
       <h2>Keyboard shortcuts</h2>
       <p><kbd>←</kbd>/<kbd>→</kbd> previous/next problem in the current list · <kbd>a</kbd> focus answer box · <kbd>s</kbd> star · <kbd>g</kbd> then <kbd>r</kbd> random problem at your level. In Practice: <kbd>Enter</kbd> checks your answer, then <kbd>Enter</kbd> or <kbd>n</kbd> moves to the next problem.</p>
       <h2>Your data</h2>
-      <p>Progress lives in this browser only. Use <a href="#/progress">Progress → Export</a> to back it up or move it to another computer.</p>
+      <p>${esc(App.sync ? App.sync.text() : 'Saved in this browser only.')} Use <a href="#/progress">Progress → Export</a> to back it up or move it to another computer.</p>
     </div>`;
   };
 })();

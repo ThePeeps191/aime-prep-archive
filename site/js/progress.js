@@ -184,7 +184,10 @@
       $('#resetBox', el).innerHTML = '<div class="confirm-bar">This erases all your progress, notes and tests' + (App.sync && App.sync.status === 'synced' ? ', here and in your synced account' : ' in this browser') + '. <button class="btn sm bad" id="resetYes">Erase everything</button><button class="btn sm" id="resetNo">Cancel</button></div>';
       $('#resetYes', el).onclick = () => {
         App.state.attempts = {}; App.state.tests = []; App.state.activity = {};
-        App.save(); App.toast('Progress reset'); App.route();
+        App.save();
+        // a server copy is merged on every save, so tell it to replace its copy instead
+        if (App.sync && App.sync.replace) App.sync.replace();
+        App.toast('Progress reset'); App.route();
       };
       $('#resetNo', el).onclick = () => { $('#resetBox', el).innerHTML = ''; };
     });
