@@ -4,6 +4,9 @@
   const App = (window.App = {});
   // HOSTED: served as a claude.ai artifact (data fetched as JSON, images packed, no local PDFs)
   App.HOSTED = !!window.PREP_HOSTED;
+  // LOCAL_PDFS: the downloaded PDFs (../data/raw) are reachable only when the page is opened as a file
+  // from a full checkout. On a web server (Vercel, a local http server of site/) those links would 404.
+  App.LOCAL_PDFS = !App.HOSTED && location.protocol === 'file:';
   // HANDOUTS: show the sub-topic handouts (nav link, pages, links). Set to true to bring them back;
   // build_hosted.py reads this line and leaves the handout data out of the hosted copy when false.
   App.HANDOUTS = false;

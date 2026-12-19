@@ -73,6 +73,19 @@ single-subject rounds plus Omni-MATH's labels (7,784 examples, ~79% cross-valida
 two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two.
 Calculus is only assigned when the statement uses calculus. Expect some misfiles.
 
+## Vercel
+
+`site/` deploys to Vercel as a plain static site with no build step, straight from the GitHub repo. Every push
+to `main` redeploys it. Project settings: **Root Directory `site`**, Framework Preset **Other**, no build or
+install command. `site/vercel.json` also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~127 MB,
+so deploy through the Git integration, not `vercel deploy`.
+
+- The site is public, but it asks search engines not to index it (`X-Robots-Tag: noindex` in `site/vercel.json`,
+  plus `site/robots.txt`), because the problems belong to their competitions.
+- Progress is saved in each visitor's browser (localStorage). Export/Import works as in the local copy.
+- Links to the local PDF copies are shown only when `index.html` is opened as a file from a full checkout.
+  On the web, only the official online PDF links appear.
+
 ## Hosted copy
 
 A hosted copy runs at https://claude.ai/artifact/W5zjRfzyqArivRHREZqEM8. It is private to its owner

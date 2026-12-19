@@ -244,9 +244,9 @@
 
     const links = [];
     if (p.w) links.push('<a href="' + esc(p.w) + '" target="_blank" rel="noopener">AoPS Wiki page & solutions ↗</a>');
-    if (p.u) links.push('<a href="' + esc(p.u) + '" target="_blank" rel="noopener">Official solution (local PDF, p. ' + esc(p.u.split('page=')[1]) + ') ↗</a>');
+    if (p.u && App.LOCAL_PDFS) links.push('<a href="' + esc(p.u) + '" target="_blank" rel="noopener">Official solution (local PDF, p. ' + esc(p.u.split('page=')[1]) + ') ↗</a>');
     if (p.o) links.push('<a href="' + esc(p.o) + '" target="_blank" rel="noopener">Official solutions (online) ↗</a>');
-    if (p.sp) links.push('<a href="' + esc(p.sp) + '" target="_blank" rel="noopener">Original problem PDF (local) ↗</a>');
+    if (p.sp && App.LOCAL_PDFS) links.push('<a href="' + esc(p.sp) + '" target="_blank" rel="noopener">Original problem PDF (local) ↗</a>');
     if (p.so) links.push('<a href="' + esc(p.so) + '" target="_blank" rel="noopener">Original problem PDF (online) ↗</a>');
 
     const sim = similar(p).map((s) => '<a href="#/p/' + s.i + '"><span>' + esc(App.shortTitle(s)) + '</span>' + App.diffBadge(s.d) + '</a>').join('');

@@ -181,7 +181,7 @@
     const inputHint = p.af ? 'Integer 0–999' : 'e.g. 3/4, 2\\sqrt{3}, (1,2)';
     const links = [];
     if (p.w) links.push('<a href="' + esc(p.w) + '" target="_blank" rel="noopener">AoPS Wiki page & solutions ↗</a>');
-    if (p.u) links.push('<a href="' + esc(p.u) + '" target="_blank" rel="noopener">Official solution (local PDF) ↗</a>');
+    if (p.u && App.LOCAL_PDFS) links.push('<a href="' + esc(p.u) + '" target="_blank" rel="noopener">Official solution (local PDF) ↗</a>');
     if (p.o) links.push('<a href="' + esc(p.o) + '" target="_blank" rel="noopener">Official solutions (online) ↗</a>');
     el.innerHTML = `
       <div class="practice">
