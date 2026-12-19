@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · AIME Prep Archive</title>
+<link rel="stylesheet" href="css/app.css">
+<script>
+  // same theme choice as the app (Settings live in localStorage)
+  try {
+    var s = JSON.parse(localStorage.getItem('aimeprep.v1') || '{}');
+    var t = s.settings && s.settings.theme;
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* ignore */ }
+</script>
+<style>
+  .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+  .auth-card { width: 100%; max-width: 380px; }
+  .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-weight: 700; font-size: 1.1rem; color: var(--fg); }
+  .auth-card .field { margin-bottom: 12px; }
+  .auth-card input { width: 100%; box-sizing: border-box; }
+  .auth-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .auth-tabs .btn { flex: 1; justify-content: center; }
+  .auth-msg { min-height: 1.4em; margin: 4px 0 10px; font-size: 13.5px; color: var(--bad); }
+</style>
+</head>
+<body>
+  <main class="auth-wrap">
+    <div class="card auth-card">
+      <div class="auth-brand"><span class="brand-mark" aria-hidden="true">∑</span> AIME Prep Archive</div>
+      <div class="auth-tabs" role="tablist">
+        <button class="btn sm on" id="tabLogin" role="tab" aria-selected="true">Sign in</button>
+        <button class="btn sm" id="tabSignup" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="form" novalidate>
+        <label class="field"><span>Username</span>
+          <input id="name" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32"></label>
+        <label class="field"><span>Password</span>
+          <input id="pass" name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+        <div class="auth-msg" id="msg" role="alert"></div>
+        <button class="btn primary lg" id="submit" type="submit" style="width:100%;justify-content:center">Sign in</button>
+      </form>
+      <p class="hint" id="hint" style="margin:14px 0 0">Your progress is saved to your account and follows you to other devices.</p>
+    </div>
+  </main>
+<script>
+(function () {
+  'use strict';
+  var mode = 'login';
+  var $ = function (id) { return document.getElementById(id); };
+  function setMode(m) {
+    mode = m;
+    $('tabLogin').classList.toggle('on', m === 'login');
+    $('tabSignup').classList.toggle('on', m === 'signup');
+    $('tabLogin').setAttribute('aria-selected', m === 'login');
+    $('tabSignup').setAttribute('aria-selected', m === 'signup');
+    $('submit').textContent = m === 'login' ? 'Sign in' : 'Create account';
+    $('pass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    $('hint').textContent = m === 'login'
+      ? 'Your progress is saved to your account and follows you to other devices.'
+      : 'Usernames: 2–32 letters, digits, . _ or -. Passwords: at least 3 characters.';
+    $('msg').textContent = '';
+  }
+  $('tabLogin').onclick = function () { setMode('login'); };
+  $('tabSignup').onclick = function () { setMode('signup'); };
+
+  var MESSAGES = {
+    wrong: 'Wrong username or password.',
+    taken: 'That username is taken. Pick another, or sign in.',
+    bad_name: 'Usernames are 2–32 characters: letters, digits, . _ or -.',
+    bad_password: 'Passwords need at least 3 characters.',
+    not_configured: 'Sign-in is not set up on the server yet (no database connected).',
+    storage_unavailable: 'The server could not reach its database. Try again in a moment.',
+  };
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('name').value.trim(), pass = $('pass').value;
+    if (!name || !pass) { $('msg').textContent = 'Enter a username and password.'; return; }
+    $('submit').disabled = true;
+    $('msg').textContent = '';
+    fetch('api/auth', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: mode, name: name, password: pass }),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (res.ok && res.d.user) { location.replace('./'); return; }
+      $('msg').textContent = MESSAGES[res.d.error] || 'Something went wrong. Try again.';
+      $('submit').disabled = false;
+    }).catch(function () {
+      $('msg').textContent = 'Could not reach the server. Check your connection.';
+      $('submit').disabled = false;
+    });
+  });
+  $('name').focus();
+})();
+</script>
+</body>
+</html>

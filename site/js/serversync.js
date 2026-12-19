@@ -103,7 +103,8 @@
       schedule(1000 + Math.random() * 2000);       // the server was busy with another device's save
     } else if (res.status === 401) {
       ready = false;
-      setStatus('error', 'you are signed out. Reload the page to sign in again.');
+      setStatus('error', 'you are signed out.');
+      location.replace('login.html');
     } else {
       setStatus('offline');
     }
@@ -171,6 +172,40 @@
     }
   });
 
+  // local progress belongs to whoever signed in last on this browser; never mix two accounts
+  const OWNER = 'aimeprep.syncUser';
+  function clearLocalProgress() {
+    App.state.attempts = {}; App.state.tests = []; App.state.activity = {};
+    App.saveLocal();
+    try { localStorage.removeItem('aimeprep.practice'); } catch (e) { /* ignore */ }
+  }
+  function owner(v) {
+    try { if (v === undefined) return localStorage.getItem(OWNER); if (v) localStorage.setItem(OWNER, v); else localStorage.removeItem(OWNER); } catch (e) { return null; }
+    return null;
+  }
+
+  function addSignOut() {
+    const tools = document.querySelector('.topbar-tools');
+    if (!tools || document.getElementById('signOutBtn')) return;
+    const b = document.createElement('button');
+    b.className = 'icon-btn';
+    b.id = 'signOutBtn';
+    b.textContent = 'Sign out';
+    b.title = 'Signed in as ' + S.user;
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      clearTimeout(timer);
+      timer = null;
+      try { await (busy = busy.then(() => push(false))); } catch (e) { /* keep going */ }
+      try { await fetch('api/auth', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{"action":"logout"}' }); } catch (e) { /* ignore */ }
+      ready = false;
+      clearLocalProgress();
+      owner(null);
+      location.replace('login.html');
+    });
+    tools.insertBefore(b, tools.firstChild);
+  }
+
   S.start = async function () {
     setStatus('connecting');
     let res;
@@ -180,8 +215,12 @@
     if (res.status === 404) { setStatus('local'); return; }   // no server API here: static hosting only
     if (res.status !== 200 || !res.data) { handleFailure(res); return; }
     S.user = res.data.user || '';
+    const prev = owner();
+    if (prev && prev !== S.user) clearLocalProgress();   // someone else's progress from an earlier sign-in
+    owner(S.user);
     ready = true;
-    const changed = mergeIn(res.data.progress);
+    addSignOut();
+    const changed = mergeIn(res.data.progress) || (prev && prev !== S.user);
     if (changed) {
       App.saveLocal();
       App.route();                                // show progress merged from other devices

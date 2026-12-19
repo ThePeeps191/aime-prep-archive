@@ -127,7 +127,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.2rem 0; }
 .btn.sm { padding: 4px 10px; font-size: 13px; }
 .btn.lg { padding: 11px 18px; font-size: 15px; }
 .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-input[type="text"], input[type="number"], input[type="search"], select, textarea {
+input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, textarea {
   font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); padding: 7px 10px; width: 100%;
 }

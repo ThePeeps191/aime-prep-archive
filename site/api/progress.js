@@ -2,9 +2,9 @@
 //   GET              -> { user, progress }
 //   PUT  {progress}  -> merges into the stored copy (newest attempt wins, tests unioned) -> { user, progress }
 //   PUT ?replace=1   -> overwrites the stored copy (used by Progress -> Reset)
-// Needs AUTH_USERS plus the Redis REST credentials (KV_REST_API_URL / KV_REST_API_TOKEN, or
+// Needs a signed-in session (lib/auth.js) plus the Redis REST credentials (KV_REST_API_URL / KV_REST_API_TOKEN, or
 // UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN). Concurrent saves are safe: see lib/store.js.
-import { checkAuth, denied } from '../lib/auth.js';
+import { sessionUser } from '../lib/auth.js';
 import { clean, merge, emptyProgress } from '../lib/progress.js';
 import { redisConfig, read, save } from '../lib/store.js';
 
@@ -21,16 +21,16 @@ function parse(raw) {
   try { return clean(JSON.parse(raw)); } catch (e) { return emptyProgress(); }
 }
 
-function start(request) {
-  const auth = checkAuth(request, process.env);
-  if (!auth.ok) return { error: denied(auth.status) };
+async function start(request) {
   const cfg = redisConfig(process.env);
   if (!cfg) return { error: json({ error: 'storage_not_configured' }, 503) };
-  return { user: auth.user, cfg };
+  const user = await sessionUser(request, process.env);
+  if (!user) return { error: json({ error: 'signed_out' }, 401) };
+  return { user, cfg };
 }
 
 export async function GET(request) {
-  const s = start(request);
+  const s = await start(request);
   if (s.error) return s.error;
   try {
     const { raw } = await read(s.cfg, s.user);
@@ -42,7 +42,7 @@ export async function GET(request) {
 }
 
 export async function PUT(request) {
-  const s = start(request);
+  const s = await start(request);
   if (s.error) return s.error;
   const text = await request.text();
   if (text.length > MAX_BODY) return json({ error: 'too_large' }, 413);

@@ -80,12 +80,17 @@ Project settings: **Root Directory `site`**, Framework Preset **Other**, no buil
 also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~127 MB, so deploy through the Git integration,
 not `vercel deploy`.
 
-**Sign-in.** `site/middleware.js` (Vercel Routing Middleware) runs before every request: pages, problem data, images
-and the API. It asks for a username and password with the browser's built-in HTTP Basic prompt. Logins come from the
-`AUTH_USERS` environment variable, as `name:password,name2:password2`. Names may use letters, digits and `.` `_` `-`.
-Passwords may contain anything except `,`. Without `AUTH_USERS`, the site refuses every request (503) instead of
-opening up. To change logins, edit the variable and redeploy. Basic auth has no sign-out button: the browser
-remembers the login until it closes.
+**Sign-in.** Opening the site without a session shows `site/login.html`, which has **Sign in** and **Create account**
+tabs. Accounts are stored in Redis (`aimeprep:user:<name>`) with salted PBKDF2 password hashes. Two built-in accounts
+(`mucube`, `danny`) are defined in `site/lib/auth.js` as hashes. They work right away and are copied into Redis on first
+sign-in. Sessions are an HttpOnly cookie signed with HMAC-SHA256, which lasts 180 days. `site/middleware.js` checks it
+on every request except the login page, its stylesheet, `/api/auth` and `robots.txt`. Page loads without a session go
+to the login page. Data, images and API calls get 401. The signing key is `SESSION_SECRET` if set, otherwise the Redis
+REST token. Changing that token signs everyone out. Deliberately basic: usernames are 2–32 of `a–z 0–9 . _ -`
+(case-insensitive), passwords need 3+ characters, and there is no rate limiting or password reset. To reset a
+password, delete the user's `aimeprep:user:<name>` key in the Upstash console (a built-in account then falls back to
+its built-in password). **Sign out** (top bar) saves pending progress, ends the session and clears that browser's local
+copy, so the next person on the same browser starts clean.
 
 **Progress on the server.** `site/api/progress.js` keeps each login's progress (attempts, stars, notes, tests,
 activity calendar) in Redis. It needs an Upstash Redis database connected to the project
@@ -96,10 +101,10 @@ wins and tests are combined. Saves use a revision check (`site/lib/store.js`), s
 each other's work. A tab that comes back into view picks up what other devices saved. Settings (theme, level) and an
 unfinished Practice session stay per browser. Progress → Reset clears the server copy too.
 
-**Try it locally.** `AUTH_USERS="me:some-password" node dev/server.mjs` serves `site/` on http://127.0.0.1:3000 through
-the same middleware and API, with an in-memory Redis that is lost on exit. Set `KV_REST_API_URL`/`KV_REST_API_TOKEN` to
+**Try it locally.** `node dev/server.mjs` serves `site/` on http://127.0.0.1:3000 through the same middleware and API,
+with an in-memory Redis that is lost on exit. Set `KV_REST_API_URL`/`KV_REST_API_TOKEN` to
 use a real database instead. Opening `site/index.html` as a file, or serving it with a plain static server, still works
-with no login and browser-only progress.
+with no sign-in and browser-only progress.
 
 - Search engines are asked not to index the site (`X-Robots-Tag: noindex` in `site/vercel.json`, plus
   `site/robots.txt`).

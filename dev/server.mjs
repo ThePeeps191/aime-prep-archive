@@ -1,7 +1,7 @@
-// Local stand-in for the Vercel deployment: serves site/ through the real site/middleware.js (login)
-// and site/api/progress.js, with an in-memory Redis that speaks the Upstash REST protocol.
+// Local stand-in for the Vercel deployment: serves site/ through the real site/middleware.js (sign-in)
+// and site/api/*.js, with an in-memory Redis that speaks the Upstash REST protocol.
 //
-//   AUTH_USERS="me:some-password" node dev/server.mjs [port]
+//   node dev/server.mjs [port]        then open http://127.0.0.1:3000/ and sign in or create an account
 //
 // Progress lives in memory and is lost when the server stops. To use a real Upstash database instead,
 // also set KV_REST_API_URL and KV_REST_API_TOKEN (copy them from the Vercel project's env vars).
@@ -27,7 +27,11 @@ function fakeRedis(cmd) {
   switch (String(name).toUpperCase()) {
     case 'GET': return store.has(key) ? store.get(key) : null;
     case 'MGET': return cmd.slice(1).map((k) => (store.has(k) ? store.get(k) : null));
-    case 'SET': store.set(key, String(value)); return 'OK';
+    case 'SET': {
+      if (cmd.slice(3).some((x) => String(x).toUpperCase() === 'NX') && store.has(key)) return null;
+      store.set(key, String(value));
+      return 'OK';
+    }
     case 'DEL': return store.delete(key) ? 1 : 0;
     case 'EVAL': {
       // only the compare-and-set script from site/lib/store.js is supported
@@ -41,7 +45,8 @@ function fakeRedis(cmd) {
 
 const { CAS_SCRIPT, casInMemory } = await import(pathToFileURL(join(SITE, 'lib', 'store.js')).href);
 const { default: middleware } = await import(pathToFileURL(join(SITE, 'middleware.js')).href);
-const api = await import(pathToFileURL(join(SITE, 'api', 'progress.js')).href);
+const apis = {};
+for (const name of ['progress', 'auth']) apis[name] = await import(pathToFileURL(join(SITE, 'api', name + '.js')).href);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -90,8 +95,9 @@ createServer(async (req, res) => {
     }
     const blocked = await middleware(request);
     if (blocked) return send(res, blocked);
-    if (pathname === '/api/progress') {
-      const handler = api[request.method];
+    const apiName = (/^\/api\/([a-z]+)$/.exec(pathname) || [])[1];
+    if (apiName && apis[apiName]) {
+      const handler = apis[apiName][request.method];
       return send(res, handler ? await handler(request) : new Response('Method not allowed', { status: 405 }));
     }
     if (pathname.startsWith('/api/')) return send(res, new Response('Not found', { status: 404 }));
@@ -102,8 +108,6 @@ createServer(async (req, res) => {
     res.end('dev server error');
   }
 }).listen(PORT, '127.0.0.1', () => {
-  const users = (process.env.AUTH_USERS || '').split(',').map((x) => x.split(':')[0]).filter(Boolean);
   console.log(`AIME Prep dev server on http://127.0.0.1:${PORT}/`);
-  console.log(users.length ? `logins: ${users.join(', ')}` : 'AUTH_USERS is not set: every request gets 503 (same as on Vercel).');
   console.log(MEM_TOKEN ? 'storage: in memory (lost on exit)' : 'storage: ' + process.env.KV_REST_API_URL);
 });
