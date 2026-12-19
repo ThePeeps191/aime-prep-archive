@@ -33,7 +33,9 @@ tagged and hidden by default, with a toggle in Browse. Problems that a contest r
 - **Problem page**: the original statement as an exact crop of the official PDF (diagrams included) or as
   KaTeX-rendered LaTeX. It also has an answer checker (accepts `3/4`, `2\sqrt3`, `(1,2)`, …), a reveal button,
   worked solutions (AoPS Wiki for AIME, Omni-MATH for ~2,100 HMMT problems), links to the official
-  solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper.
+  solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper. A banner under
+  the title shows your record with the problem: new, opened before, solved (when, and whether on the first try),
+  got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 20 in `h`).
 - **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
   range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty 0.25
   after a first-try solve and lowers it 0.25 after a miss. You can retry a wrong answer, give up, or skip. The live
@@ -96,8 +98,10 @@ copy, so the next person on the same browser starts clean.
 activity calendar) in Redis. It needs an Upstash Redis database connected to the project
 (Vercel → Storage / Marketplace → Upstash Redis), which adds `KV_REST_API_URL` + `KV_REST_API_TOKEN` or
 `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Both pairs work. The browser keeps working from localStorage and
-syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer attempt
-wins and tests are combined. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
+syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer copy of an attempt
+wins, except that merely opening a problem never hides a solve or miss recorded on another device, the more recent
+result decides solved / missed, and result histories are combined (`mergeAttempt` in `site/lib/progress.js`, mirrored by
+`App.mergeAttempt` in `site/js/core.js`). Tests are combined. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
 each other's work. A tab that comes back into view picks up what other devices saved. Settings (theme, level) and an
 unfinished Practice session stay per browser. Progress → Reset clears the server copy too.
 

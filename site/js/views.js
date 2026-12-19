@@ -221,6 +221,9 @@
     const p = App.byId.get(id);
     clearInterval(problemTimer);
     if (!p) { el.innerHTML = '<div class="card empty">Problem not found. <a href="#/browse">Browse problems</a></div>'; return; }
+    const before = App.att(p.i);
+    // "opened before" only counts an earlier visit, not this one re-rendered after a sync
+    const seenBefore = !!(before && before.first && Date.now() - before.first > 120e3);
     App.record(p.i, 'v');
     const a = App.att(p.i) || {};
     const ctx = App.getListContext();
@@ -261,6 +264,7 @@
           <div class="problem-title"><h1>${esc(App.title(p))}</h1>${App.diffBadge(p.d, true)}<span class="muted" style="font-size:13px">${App.aimeEquiv(p.d)}</span></div>
           <div class="row" style="margin-bottom:14px">${App.topicChip(p.t)} ${tags} ${flags.join(' ')} <span class="spacer"></span>
             <button class="btn sm ghost" id="starBtn" title="Star (s)">${a.star ? '★ Starred' : '☆ Star'}</button></div>
+          <div id="past">${pastHTML(a, seenBefore)}</div>
           <div class="card">
             ${hasBoth ? '<div class="view-tabs"><button class="btn sm on" data-view="orig">Original</button><button class="btn sm" data-view="text">Text (LaTeX)</button></div>' : ''}
             <div id="stmt">${App.statementHTML(p, 'orig')}</div>
@@ -369,7 +373,11 @@
         fb.innerHTML = '<div class="feedback info">Couldn\'t verify automatically (answer formats differ). Compare with the official answer and mark yourself.</div>';
         showAnswer();
       }
+      refreshAtt();
+    };
+    const refreshAtt = () => {
       $('#attInfo', el).textContent = attInfo(App.att(p.i));
+      $('#past', el).innerHTML = pastHTML(App.att(p.i), seenBefore);
     };
     if (answerable) {
       $('#checkBtn', el).addEventListener('click', check);
@@ -379,13 +387,13 @@
       showAnswer();
       const cur = App.att(p.i);
       if (!cur || cur.s !== 'c') App.record(p.i, 'r');
-      $('#attInfo', el).textContent = attInfo(App.att(p.i));
+      refreshAtt();
     });
-    $('#markC', el).addEventListener('click', () => { App.record(p.i, 'c'); $('#attInfo', el).textContent = attInfo(App.att(p.i)); App.toast('Marked as solved'); });
+    $('#markC', el).addEventListener('click', () => { App.record(p.i, 'c'); refreshAtt(); App.toast('Marked as solved'); });
     $('#markW', el).addEventListener('click', () => {
       const cur = App.att(p.i);
-      if (cur && cur.s === 'c') { cur.s = 'w'; App.save(); } else App.record(p.i, 'w');
-      $('#attInfo', el).textContent = attInfo(App.att(p.i));
+      if (cur && cur.s === 'c') { cur.s = 'w'; cur.t = Date.now(); App.addHist(cur, 'w'); App.save(); } else App.record(p.i, 'w');
+      refreshAtt();
       App.toast('Marked as missed. It will show up under "Missed / revealed".');
     });
     $('#starBtn', el).addEventListener('click', () => {
@@ -406,7 +414,7 @@
           '<div class="solution">' + (s.list.length > 1 ? '<b style="font-family:var(--sans)">Solution ' + (k + 1) + '</b>\n' : '') + App.prepLatex(t, p.w) + '</div>').join('');
         App.renderMath(box);
         const cur = App.att(p.i);
-        if (!cur || !cur.s || cur.s === 'v') App.record(p.i, 'r');
+        if (!cur || !cur.s || cur.s === 'v') { App.record(p.i, 'r'); refreshAtt(); }
       });
     }
     // keyboard
@@ -418,6 +426,64 @@
       else if (e.key === 'a' && answerable) { e.preventDefault(); $('#ansIn').focus(); }
     };
   };
+  // ---- your record with a problem: the banner under the title
+  function day(t) {
+    const d = new Date(t), now = new Date();
+    const key = (x) => x.getFullYear() * 10000 + x.getMonth() * 100 + x.getDate();
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (key(d) === key(now)) return 'today';
+    if (key(d) === key(y)) return 'yesterday';
+    const o = { day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
+    return d.toLocaleDateString(undefined, o);
+  }
+  const plural = (k, word) => k + ' ' + word + (k === 1 ? '' : 's');
+  function pastHTML(a, seenBefore) {
+    const h = a && Array.isArray(a.h) ? a.h : [];
+    const s = a && a.s;
+    const count = (code, list) => (list || h).filter((e) => e[1] === code).length;
+    const lastOf = (code) => { for (let k = h.length - 1; k >= 0; k--) if (h[k][1] === code) return h[k][0]; return 0; };
+    let cls, icon, head;
+    const bits = [];
+    if (s === 'c') {
+      cls = 'good'; icon = '✓'; head = 'You solved this';
+      const k = h.findIndex((e) => e[1] === 'c');
+      const when = a.solvedAt || (k >= 0 ? h[k][0] : 0);
+      if (when) bits.push(day(when));
+      if (k === 0) bits.push('right on the first try');
+      else if (k > 0) {
+        const wr = count('w', h.slice(0, k)), rv = count('r', h.slice(0, k));
+        bits.push(wr ? 'after ' + plural(wr, 'wrong answer') : rv ? 'after looking at the answer' : '');
+      } else if (a.n > 0) bits.push(plural(a.n, 'check'));
+      if (k >= 0 && count('c', h.slice(k + 1))) bits.push('solved again ' + day(lastOf('c')));
+    } else if (s === 'w') {
+      cls = 'bad'; icon = '✗'; head = 'You got this wrong';
+      const wr = count('w') || a.n || 0;
+      if (lastOf('w')) bits.push('last tried ' + day(lastOf('w')));
+      if (wr) bits.push(plural(wr, 'wrong answer'));
+      bits.push(count('c') ? 'marked as missed after solving it' : 'not solved yet');
+      if (lastOf('r') > lastOf('w')) bits.push('then looked at the answer');
+    } else if (s === 'r') {
+      cls = 'warn'; icon = '?'; head = 'You looked at the answer without solving it';
+      if (lastOf('r')) bits.push(day(lastOf('r')));
+    } else if (seenBefore) {
+      cls = 'plain'; icon = '·'; head = "You opened this before but didn't answer it";
+      bits.push('first opened ' + day(a.first));
+    } else {
+      cls = 'plain'; icon = '★'; head = 'New to you';
+      bits.push("you haven't tried this one before");
+    }
+    const meta = bits.filter(Boolean).join(' · ');
+    const label = { c: 'Right', w: 'Wrong', r: 'Answer revealed' };
+    const shown = h.slice(-8);
+    const steps = h.length > 1 ? '<div class="past-steps">' + (h.length > shown.length ? '<span class="muted">' + (h.length - shown.length) + ' earlier ·</span>' : '') +
+      shown.map((e) => '<span class="past-step ps-' + e[1] + '" title="' + label[e[1]] + ' · ' + esc(new Date(e[0]).toLocaleString()) + '">' +
+        { c: '✓', w: '✗', r: '?' }[e[1]] + ' ' + esc(day(e[0])) + '</span>').join('') + '</div>' : '';
+    return '<div class="past past-' + cls + '"><span class="past-icon" aria-hidden="true">' + icon + '</span>' +
+      '<div class="past-main"><div><b>' + head + '</b>' + (meta ? '<span class="past-meta"> · ' + esc(meta) + '</span>' : '') + '</div>' + steps + '</div></div>';
+  }
+  V.pastHTML = pastHTML;
+
   function attInfo(a) {
     if (!a || !a.s || a.s === 'v') return 'Not attempted yet';
     const st = { c: 'Solved', w: 'Missed', r: 'Answer revealed' }[a.s] || '';

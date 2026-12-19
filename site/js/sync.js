@@ -5,7 +5,7 @@
  *   meta            activity calendar
  *   tests           the 60 most recent tests
  *   att-<C>-<dec>   attempts for contest C, years dec..dec+9 (keeps every document far below 256 KiB)
- * On load each document is read once and merged (newest attempt wins, tests are unioned);
+ * On load each document is read once and merged (App.mergeAttempt per problem, tests are unioned);
  * afterwards only changed documents are written, one write at a time, a few seconds after a change.
  */
 (function () {
@@ -58,6 +58,8 @@
       if (v.star) c.star = 1;
       if (v.note) c.note = String(v.note).slice(0, 2000);
       if (v.solvedAt) c.solvedAt = v.solvedAt;
+      if (v.first) c.first = v.first;
+      if (v.h && v.h.length) c.h = v.h;
       a[id] = c;
     }
     return { a };
@@ -84,8 +86,9 @@
     } else {
       for (const [id, v] of Object.entries(body.a || {})) {
         const mine = st.attempts[id];
-        if (!mine || (v.t || 0) > (mine.t || 0)) {
-          st.attempts[id] = Object.assign({}, mine || {}, v);
+        const m = App.mergeAttempt(mine, v);
+        if (!mine || JSON.stringify(m) !== JSON.stringify(mine)) {
+          st.attempts[id] = m;
           changed = true;
         }
       }

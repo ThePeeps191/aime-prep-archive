@@ -94,18 +94,62 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
   App.att = (id) => state.attempts[id];
+
+  // Each attempt keeps a short log of results, h = [[time, 'c' | 'w' | 'r'], ...] oldest first, so a
+  // problem page can say "wrong twice, then solved". Views are not logged.
+  const HIST_MAX = 20;
+  const RANK = { v: 0, r: 1, w: 2, c: 3 };
+  App.addHist = function (a, code) {
+    const h = Array.isArray(a.h) ? a.h : [];
+    const last = h[h.length - 1];
+    // revealing again soon after (answer button, then the worked solution) is the same give-up
+    if (code === 'r' && last && last[1] === 'r' && Date.now() - last[0] < 3600e3) return;
+    h.push([Date.now(), code]);
+    a.h = h.slice(-HIST_MAX);
+  };
+  App.mergeHist = function (x, y) {
+    const seen = new Map();
+    for (const e of [...(x || []), ...(y || [])]) if (Array.isArray(e)) seen.set(e[0] + e[1], e);
+    return [...seen.values()].sort((p, q) => p[0] - q[0]).slice(-HIST_MAX);
+  };
+  // Combine two copies of one attempt (this browser's and another device's). Same rules as the
+  // server (lib/progress.js): the newer copy's fields win, except that opening a problem never hides a
+  // result recorded elsewhere, the more recent result decides solved / missed, and the counts, first
+  // dates and result logs are combined.
+  App.mergeAttempt = function (mine, v) {
+    if (!mine) return v;
+    if (!v) return mine;
+    const newer = (v.t || 0) > (mine.t || 0) ? v : mine;
+    const out = Object.assign({}, newer === v ? mine : v, newer);
+    const rm = RANK[mine.s] || 0, rv = RANK[v.s] || 0;
+    const lastOf = (a) => (a.h && a.h.length ? a.h[a.h.length - 1][0] : 0);
+    if (!rm || !rv) out.s = rm >= rv ? mine.s : v.s;
+    else {
+      const lm = lastOf(mine), lv = lastOf(v);
+      const later = lm && lv && lm !== lv ? (lm > lv ? mine : v) : newer, other = later === mine ? v : mine;
+      out.s = later.s === 'r' && other.s !== 'r' ? other.s : later.s;   // as in record(): a reveal never replaces solved / missed
+    }
+    const minPos = (x, y) => (x && y ? Math.min(x, y) : x || y || 0);
+    if (mine.n || v.n) out.n = Math.max(mine.n || 0, v.n || 0);
+    if (mine.first || v.first) out.first = minPos(mine.first, v.first);
+    if (mine.solvedAt || v.solvedAt) out.solvedAt = minPos(mine.solvedAt, v.solvedAt);
+    if (mine.h || v.h) out.h = App.mergeHist(mine.h, v.h);
+    return out;
+  };
+
   App.record = function (id, status, extra) {
     // status: c = correct, w = wrong, r = revealed (gave up), v = viewed
     const a = state.attempts[id] || { n: 0, first: Date.now() };
-    const rank = { v: 0, r: 1, w: 2, c: 3 };
     if (status === 'c' || status === 'w') {
       a.n = (a.n || 0) + 1;
       if (a.s !== 'c' || status === 'c') a.s = status;
       if (status === 'c' && !a.solvedAt) a.solvedAt = Date.now();
       state.activity[App.today()] = (state.activity[App.today()] || 0) + 1;
-    } else if (!a.s || rank[status] > rank[a.s]) {
+      App.addHist(a, status);
+    } else if (!a.s || RANK[status] > RANK[a.s]) {
       a.s = status;
     }
+    if (status === 'r') App.addHist(a, 'r');
     a.t = Date.now();
     Object.assign(a, extra || {});
     state.attempts[id] = a;

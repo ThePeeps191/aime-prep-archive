@@ -2,8 +2,8 @@
  *
  * localStorage stays the working copy (fast, works offline). On load the server copy for the signed-in
  * user is merged in; afterwards the whole progress (attempts, tests, activity calendar) is sent a few
- * seconds after each change, and the server merges it with what it has (newest attempt wins, tests are
- * unioned), so two devices don't overwrite each other. Settings and an unfinished Practice session
+ * seconds after each change, and the server merges it with what it has (per problem see App.mergeAttempt in
+ * core.js; tests are unioned), so two devices don't overwrite each other. Settings and an unfinished Practice session
  * stay per browser.
  * Inactive on the claude.ai copy (js/sync.js handles that), from file://, and where there is no API
  * (e.g. a plain local http server): it then leaves "Saved in this browser only".
@@ -47,6 +47,7 @@
       if (v.note) c.note = String(v.note).slice(0, 2000);
       if (v.solvedAt) c.solvedAt = v.solvedAt;
       if (v.lastTime) c.lastTime = v.lastTime;
+      if (v.h && v.h.length) c.h = v.h;
       attempts[id] = c;
     }
     return { attempts, tests: (st.tests || []).slice(0, 200), activity: st.activity || {} };
@@ -59,7 +60,8 @@
     if (!prog) return false;
     for (const [id, v] of Object.entries(prog.attempts || {})) {
       const mine = st.attempts[id];
-      if (!mine || (v.t || 0) > (mine.t || 0)) { st.attempts[id] = Object.assign({}, mine || {}, v); changed = true; }
+      const m = App.mergeAttempt(mine, v);
+      if (!mine || JSON.stringify(m) !== JSON.stringify(mine)) { st.attempts[id] = m; changed = true; }
     }
     const have = new Map(st.tests.map((t) => [t.id, t]));
     let testsChanged = false;
