@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from pathlib import Path
 from collections import Counter, defaultdict
 
 import numpy as np
@@ -392,6 +393,27 @@ def sanitize(recs: list[dict]) -> None:
         r["solutions"] = [CTRL_RE.sub("", fix_escapes(s)) for s in r.get("solutions") or []]
 
 
+REVIEW_FILE = Path(__file__).with_name("topic_review.json")
+
+
+def apply_topic_review(recs: list[dict]) -> int:
+    """Overlay the hand-reviewed topic + sub-topic tags (pipeline/topic_review.json, keyed by
+    problem id) on top of the classifier / keyword output. Problems not in the file keep the
+    automatic labels, so newly added papers still get tagged."""
+    review = read_json(REVIEW_FILE, {})
+    valid = {s[0] for s in SUBTOPICS}
+    n = 0
+    for r in recs:
+        v = review.get(r["id"])
+        if not v:
+            continue
+        r["topic"] = v["t"]
+        r["tags"] = [g for g in v["g"] if g in valid]
+        r["topic_reviewed"] = True
+        n += 1
+    return n
+
+
 def main():
     recs = aime_records() + pdf_records()
     print("records:", Counter(r["contest"] for r in recs))
@@ -409,6 +431,7 @@ def main():
     print("duplicates removed:", dedupe(recs))
     for r in recs:
         r["tags"] = subtopics(r.get("latex") or r.get("plain") or "", r["topic"], r.get("round_codes"))
+    print("hand-reviewed topics/tags applied:", apply_topic_review(recs))
 
     tag_names = [s[0] for s in SUBTOPICS]
     tag_topic = [s[1] for s in SUBTOPICS]

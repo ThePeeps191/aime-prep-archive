@@ -68,12 +68,20 @@ AIME, Mid AIME, Late AIME, and Olympiad-level (≥6.5).
 
 ## Topics
 
-There are 5 topics (Algebra, Combinatorics, Geometry, Number Theory, Calculus) and 36 keyword-based
-sub-topics. If a round covers a single subject (e.g. "HMMT Geometry"), that subject is the topic. Mixed
-rounds (AIME, guts, team, general, HK) use a TF-IDF + logistic-regression classifier trained on
-single-subject rounds plus Omni-MATH's labels (7,784 examples, ~79% cross-validated accuracy). For
-two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two.
-Calculus is only assigned when the statement uses calculus. Expect some misfiles.
+There are 5 topics (Algebra, Combinatorics, Geometry, Number Theory, Calculus) and 37 sub-topics.
+The first labels come from automatic rules. If a round covers a single subject (e.g. "HMMT Geometry"),
+that subject is the topic. Mixed rounds (AIME, guts, team, general, HK) use a TF-IDF +
+logistic-regression classifier trained on single-subject rounds plus Omni-MATH's labels (7,784
+examples, ~79% cross-validated accuracy). Sub-topics come from keyword rules (`pipeline/taxonomy.py`).
+
+Then every problem was **reviewed by hand**, image-only ones included. The results are in
+`pipeline/topic_review.json` (problem id → topic + 1–3 sub-topic names), and `build.py` applies them
+after the automatic step. A problem is filed under its real subject even when the round says
+otherwise (e.g. a modular-arithmetic question in an Algebra test, or an ordinary limit in a Calculus
+round stays Calculus but a plain polynomial question there becomes Algebra). Sub-topics may come from
+another subject, for example Probability + Circles for a random point in a disk. New problems not in
+the file get the automatic labels until someone reviews them. A few garbled PDF extractions are still
+uncertain.
 
 ## Vercel
 

@@ -529,7 +529,7 @@
       (App.HANDOUTS ? 'Click a sub-topic for its handout, or its count to browse the problems.' : 'Click a sub-topic to browse its problems.') + '</p></div>' +
       (App.HANDOUTS ? '<a class="btn" href="#/handouts">All handouts</a>' : '') + '</div>' +
       '<div class="grid grid-3">' + html + '</div>' +
-      '<p class="hint" style="margin-top:16px">Topics come from the round a problem appeared in (e.g. an HMMT Geometry test) when that is unambiguous, and otherwise from a text classifier trained on those labelled rounds. Sub-topics are keyword rules. Expect a few misfiles.</p>';
+      '<p class="hint" style="margin-top:16px">Every problem’s topic and sub-topics were reviewed by hand (starting from the round name and a text classifier). A few garbled or image-only problems may still be misfiled.</p>';
   };
 
   // ================================================================ PAPERS
@@ -595,7 +595,7 @@
         <li>Proof-based rounds (power rounds, HMIC, PUMaC individual finals, CMIMC TCS, the Math Prize Olympiad) and non-math events are excluded. Proof and estimation questions inside other rounds are tagged and hidden by default.</li>
       </ul>
       <h2>How topics are assigned</h2>
-      <p>If a round covers a single subject (e.g. "HMMT Geometry" or "PUMaC Number Theory A"), that is the problem's topic. For mixed rounds (AIME, guts, team, general, HK) a text classifier picks the topic. It was trained on the single-subject rounds plus the labelled Omni-MATH set (${m.classifier.train_size.toLocaleString()} examples, about ${(m.classifier.cv_accuracy * 100).toFixed(0)}% cross-validated accuracy). For two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two. Sub-topics are keyword rules.</p>
+      <p>If a round covers a single subject (e.g. "HMMT Geometry" or "PUMaC Number Theory A"), that is the problem's topic. For mixed rounds (AIME, guts, team, general, HK) a text classifier picks the topic. It was trained on the single-subject rounds plus the labelled Omni-MATH set (${m.classifier.train_size.toLocaleString()} examples, about ${(m.classifier.cv_accuracy * 100).toFixed(0)}% cross-validated accuracy). For two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two. After that, every problem's topic and 1–3 sub-topics were checked by hand. A problem can be filed under its true subject even when the round says otherwise (e.g. a number theory problem in an algebra test), and sub-topics may come from another subject (a probability problem set on a grid gets both tags).</p>
       <h2>How difficulty is rated</h2>
       <p>The 1–10 scale is anchored to AIME problem numbers: AIME #1 ≈ 3, #8 ≈ 4.5, #12 ≈ 5.5, #15 ≈ 6.5. AIMEs before 1994 are rated a little lower. Every other round is mapped onto the same scale using where the problem sits in its round (problems get harder in order) and how hard that round is overall. For example, an HMMT February subject test runs about 4 → 7.5, PUMaC A about 3.5 → 6.5, PUMaC B and BMT/SMT subject tests about 2 → 5. For HMMT problems that Omni-MATH also rates, the two estimates are blended. These are estimates, so treat ±0.5 as noise.</p>
       <h2>Caveats</h2>
