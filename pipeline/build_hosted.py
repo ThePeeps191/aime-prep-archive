@@ -60,7 +60,7 @@ def main(out: Path):
     for p in data["problems"]:
         p.pop("u", None)      # local PDF copies are not published
         p.pop("sp", None)
-        paths = [x for x in (p.get("m"), p.get("ai")) if x]
+        paths = [x for x in (p.get("m"), p.get("ai"), *p.get("fg", [])) if x]
         if not paths:
             continue
         if size > PACK_BYTES:

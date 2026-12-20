@@ -31,6 +31,7 @@
       if (p.mp != null) {
         if (p.m) imgPack.set(p.m, p.mp);
         if (p.ai) imgPack.set(p.ai, p.mp);
+        (p.fg || []).forEach((f) => imgPack.set(f, p.mp));
       }
     });
     byPaper.forEach((list) => list.sort((a, b) => a.n - b.n));
@@ -223,14 +224,19 @@
 
   // ------------------------------------------------------------ math rendering
   const ASY_RE = /\[asy\][\s\S]*?\[\/asy\]/g;
-  App.prepLatex = function (text, wikiUrl) {
+  // figs: statement figure images (p.fg). They take the place of the [asy] blocks in order;
+  // any left over (or all of them, when the text has no [asy]) go after the text.
+  App.prepLatex = function (text, wikiUrl, figs) {
     let t = App.esc(text || '');
     t = t.replace(ASY_RE, () => '\u0000ASY\u0000');
     t = t.replace(/\\(begin|end)\{(eqnarray\*?)\}/g, '\\$1{aligned}');
     const note = wikiUrl
       ? '<a class="asy-note" href="' + App.esc(wikiUrl) + '" target="_blank" rel="noopener">Diagram: view it on the AoPS Wiki ↗</a>'
       : '<span class="asy-note">[diagram omitted]</span>';
-    return t.replace(/\u0000ASY\u0000/g, note);
+    const fig = (path) => App.imgTag(path, 'stmt-img fig-img', 'Figure');
+    const left = (figs || []).slice();
+    t = t.replace(/\u0000ASY\u0000/g, () => (left.length ? fig(left.shift()) : (figs && figs.length ? '' : note)));
+    return t + left.map(fig).join('');
   };
   App.renderMath = function (el) {
     if (!el || !window.renderMathInElement) return;
@@ -542,7 +548,7 @@
       img.classList.add('img-loading');
       loadPack(k).then((pack) => {
         img.classList.remove('img-loading');
-        if (pack[path]) img.src = 'data:image/png;base64,' + pack[path];
+        if (pack[path]) img.src = 'data:image/' + (/\.jpe?g$/i.test(path) ? 'jpeg' : 'png') + ';base64,' + pack[path];
         else img.alt = 'Image unavailable';
       });
     });
@@ -555,9 +561,9 @@
 
   // statement HTML for a problem: LaTeX text, original image, or extracted text
   App.statementHTML = function (p, mode) {
-    if (mode === 'text' && p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w) + '</div>';
+    if (mode === 'text' && p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w, p.fg) + '</div>';
     if (p.m && mode !== 'text') return App.imgTag(p.m, 'stmt-img', App.title(p));
-    if (p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w) + '</div>';
+    if (p.x) return '<div class="statement">' + App.prepLatex(p.x, p.w, p.fg) + '</div>';
     return '<div class="statement">' + App.esc(p.p || '(statement unavailable)') + '</div>';
   };
   App.previewText = function (p) {

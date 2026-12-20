@@ -85,6 +85,7 @@ def pdf_records() -> list[dict]:
 
 def aime_records() -> list[dict]:
     out = []
+    figs = read_json(WORK / "aime_figures.json", {})  # from fetch_aime_figures.py
     for p in read_json(WORK / "aime.json"):
         y, part, n = p["year"], p["part"], p["n"]
         label = f"AIME {part}".strip()
@@ -95,7 +96,7 @@ def aime_records() -> list[dict]:
             "id": f"{pid}-{n}", "paper": pid, "contest": "AIME", "year": y, "round": label, "round_key": part or "i",
             "n": n, "N": 15, "latex": p["text"], "plain": None, "img": None, "answer": p["answer"],
             "answer_img": None, "pts": None, "wiki": wiki, "solutions": p["solutions"],
-            "sol_source": "AoPS Wiki community solutions",
+            "sol_source": "AoPS Wiki community solutions", "figs": figs.get(f"{pid}-{n}"),
         })
     return out
 
@@ -449,6 +450,8 @@ def main():
             p["p"] = r["plain"]
         if r.get("img"):
             p["m"] = r["img"]
+        if r.get("figs"):
+            p["fg"] = r["figs"]
         p.update(answer_fields(r))
         if r.get("pts"):
             p["pt"] = r["pts"]

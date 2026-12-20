@@ -221,6 +221,7 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .stmt-img { display: block; max-width: 100%; height: auto; filter: var(--img-filter); border-radius: 4px; mix-blend-mode: var(--img-blend, multiply); }
 .stmt-img.ans { display: inline-block; vertical-align: middle; max-height: 80px; }
 .view-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.statement .fig-img { margin: 10px auto; max-width: min(100%, 420px); }
 .asy-note { display: inline-block; font-family: var(--sans); font-size: 13px; background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-sm); padding: 4px 10px; margin: 4px 0; white-space: normal; }
 .answer-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .answer-box input { max-width: 260px; font-family: var(--mono); font-size: 16px; }
