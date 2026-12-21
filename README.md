@@ -12,19 +12,20 @@ and it works offline. Your progress is saved in the browser's localStorage. Use 
 | Contest | Years | Papers | Problems | With official answer |
 |---|---|---|---|---|
 | AIME (I & II) | 1983–2026 | 71 | 1,065 | 1,065 |
-| HMMT February | 1998–2026 | 187 | 2,608 | 2,256 |
+| HMMT February | 1998–2026 | 187 | 2,608 | 2,231 |
 | HMMT November | 2008–2026 | 76 | 1,246 | 1,239 |
 | PUMaC | 2007–2025 | 175 | 1,213 | 918 |
 | CMIMC | 2016–2026 | 59 | 581 | 561 |
-| BMT | 2012–2026 | 118 | 1,135 | 981 |
+| BMT | 2012–2026 | 118 | 1,135 | 979 |
 | SMT (incl. ASMT 2015–16) | 2011–2025 | 149 | 1,391 | 1,306 |
 | HK IMO Preliminary Selection | 2002–2025 | 24 | 485 | 484 |
 | Math Prize for Girls | 2009–2025 | 16 | 320 | 316 |
-| **Total** | | **875** | **10,044** | **9,126** |
+| **Total** | | **875** | **10,044** | **9,099** |
 
 Proof-based rounds are excluded: power rounds, HMIC, PUMaC individual finals, CMIMC TCS and the Math Prize Olympiad. So are
 non-math events (integration bees, programming). Proof and estimation questions inside other rounds are
-tagged and hidden by default, with a toggle in Browse. Problems that a contest reused across rounds
+tagged and hidden by default, with a toggle in Browse. "Determine, with proof" problems with a definite answer are not
+tagged as proofs. Problems that a contest reused across rounds
 (PUMaC A/B overlap, HMMT general/subject reuse) are merged, and the problem page lists the other appearances.
 
 **Site features**

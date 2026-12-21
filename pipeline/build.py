@@ -326,6 +326,21 @@ def tidy_latex_answer(a: str | None) -> str | None:
     return a
 
 
+# what an answer key prints for a problem that has no answer to give
+NO_ANSWER_RE = re.compile(r"\W*(?:\\text\{)?\s*(?:N/?A|see below|see solutions?)\W*", re.I)
+
+
+def drop_placeholder_answers(recs: list[dict]) -> int:
+    n = 0
+    for r in recs:
+        if NO_ANSWER_RE.fullmatch(str(r.get("answer_latex") or r.get("answer") or "")):
+            for k in ("answer", "answer_latex", "answer_img"):
+                r.pop(k, None)
+            r["no_answer"] = True
+            n += 1
+    return n
+
+
 def usable_layout(a: str | None) -> str | None:
     """The answer read from the page, unless it is prose ("N/A", "See solution", a proof)."""
     if not a or len(a) > 200:
@@ -487,9 +502,12 @@ def main():
     print("omni-math matches:", n_omni)
     sanitize(recs)
     print("answer reconciliation:", reconcile_answers(recs))
+    print("placeholder answers dropped:", drop_placeholder_answers(recs))
     for r in recs:
         txt = r.get("latex") or r.get("plain") or ""
-        r["proof"] = bool(PROOF_RE.search(txt)) and not r.get("answer")
+        # "determine, with proof, ..." with a definite answer can still be practised, so it is not a proof problem
+        asks = PROOF_RE.search(txt) or r.get("no_answer") and r["contest"] == "HMMT" and "-team" in r["paper"]
+        r["proof"] = bool(asks) and not (r.get("answer") or r.get("answer_latex"))
         r["estimation"] = bool(ESTIMATION_RE.search(txt)) and r["contest"] != "AIME"
     stats = classify(recs)
     print("classifier:", stats, "| keyword overrides:", sum(1 for r in recs if r.get("topic_by_keywords")))
