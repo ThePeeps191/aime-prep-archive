@@ -20,6 +20,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.model_selection import cross_val_score
 
 from common import HF, SITE_DATA, WORK, read_json
+from latex_fix import repair
 from taxonomy import ESTIMATION_RE, PROOF_RE, SUBTOPICS, TOPICS, keyword_hits, normalize, round_topics, subtopics
 
 CONTESTS = {
@@ -46,6 +47,11 @@ CONTESTS = {
 AIME_CURVE = [3.0, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0, 5.25, 5.5, 5.75, 6.0, 6.5]
 
 
+# Checked by hand against the official papers: {"answers": {id: LaTeX or null}, "figs": {id: [path]},
+# "text": {id: [[old, new], ...]}} (null = the problem has no short answer)
+CORRECTIONS = read_json(Path(__file__).with_name("corrections.json"))
+
+
 # ------------------------------------------------------------------ loading
 def pdf_records() -> list[dict]:
     catalog = {p["id"]: p for p in read_json(WORK / "catalog.json")}
@@ -67,6 +73,7 @@ def pdf_records() -> list[dict]:
                 "plain": pr["text"],
                 "img": pr.get("img"),
                 "answer": pr.get("answer"),
+                "answer_tex": pr.get("answer_tex"),      # the same answer read from its printed layout
                 "answer_img": pr.get("answer_img"),
                 "pts": pr.get("pts"),
                 "sol_pdf": None,
@@ -86,6 +93,7 @@ def pdf_records() -> list[dict]:
 def aime_records() -> list[dict]:
     out = []
     figs = read_json(WORK / "aime_figures.json", {})  # from fetch_aime_figures.py
+    figs.update(CORRECTIONS["figs"])                  # drawn by draw_aime_figures.py
     for p in read_json(WORK / "aime.json"):
         y, part, n = p["year"], p["part"], p["n"]
         label = f"AIME {part}".strip()
@@ -297,27 +305,72 @@ def norm_answer(s: str | None) -> str:
     s = re.sub(r"\\boxed\{(.*)\}", r"\1", s)
     s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2", s)
     s = re.sub(r"\\sqrt\{([^{}]*)\}", r"√\1", s).replace("\\sqrt", "√")
-    s = re.sub(r"\\(left|right|,|!|cdot|times|text|mathrm)", "", s)
+    s = re.sub(r"\\(left|right|[Bb]igg?|,|!|cdot|times|text|mathrm)", "", s)
     s = re.sub(r"[\s{}()$^_\\]", "", s).lower().replace("·", "").replace("×", "").replace("pi", "π")
     return s.rstrip(".")
 
 
+def tidy_latex_answer(a: str | None) -> str | None:
+    """An Omni-MATH answer as a short expression, or None when it is a sentence or a whole derivation."""
+    a = (a or "").strip()
+    if not a:
+        return None
+    m = re.fullmatch(r"\\\[(.*)\\\]\.?|\$\$(.*)\$\$\.?|\\\((.*)\\\)\.?|\$([^$]*)\$\.?", a, re.S)
+    if m:
+        a = next(g for g in m.groups() if g is not None).strip().rstrip(".")
+    a = re.sub(r"^\\boxed\{(.*)\}$", r"\1", a)
+    if "$" in a or "\\[" in a or "\\(" in a:
+        a = "$" + a + "$" if "$" not in a else a
+    if len(a) > 160 or a.count("{") != a.count("}"):
+        return None
+    return a
+
+
+def usable_layout(a: str | None) -> str | None:
+    """The answer read from the page, unless it is prose ("N/A", "See solution", a proof)."""
+    if not a or len(a) > 200:
+        return None
+    a = a.replace("⇡", "\\pi ").replace("^{∘}", "^\\circ ").replace("∘", "\\circ ").replace("ν", "\\nu ").replace("∀", "\\forall ").strip()
+    while (b := re.sub(r"\\text\{([^{}]*)\}\\ \\text\{", r"\\text{\1 ", a)) != a:   # one run of words
+        a = b
+    words = [w for t in re.findall(r"\\text\{([^{}]*)\}", a) for w in re.findall(r"[A-Za-z]{3,}", t)]
+    bare = re.sub(r"\\text\{[^{}]*\}|\\[A-Za-z]+", " ", a)
+    if len(words) > 8 or re.search(r"N/A|[Pp]roof|[Ss]olution|[Ss]ee\b", a) or re.search(r"[\ue000-\uf8ff\ufffd]", a):
+        return None
+    if len(re.findall(r"[a-z]{4,}", bare)) >= 2:
+        return None
+    return a
+
+
 def reconcile_answers(recs: list[dict]) -> dict:
-    """PDF answer vs Omni-MATH answer: keep both, flag disagreements so the site never auto-marks them wrong."""
-    stats = Counter()
+    """Settle one answer per problem: hand correction, else Omni-MATH, else the PDF's layout, else its plain text.
+    Two sources that give different integers are flagged, so the site never auto-marks them wrong."""
+    stats, diffs = Counter(), []
+    fixed = CORRECTIONS["answers"]
+    unknown = set(fixed) - {r["id"] for r in recs}
+    if unknown:
+        print("  corrections for unknown problems:", sorted(unknown))
     for r in recs:
         if r["contest"] == "AIME":
             continue
-        r["answer"] = clean_pdf_answer(r.get("answer"))
-        pa, oa = r.get("answer"), r.get("answer_latex")
-        if pa and oa:
-            if norm_answer(pa) == norm_answer(oa):
+        if r["id"] in fixed:
+            r["answer_latex"], r["answer"], r["answer_img"] = fixed[r["id"]], None, None
+            stats["by hand"] += 1
+            continue
+        omni, layout, plain = tidy_latex_answer(r.get("answer_latex")), usable_layout(r.get("answer_tex")), clean_pdf_answer(r.get("answer"))
+        r["answer"] = layout or plain
+        r["answer_latex"] = omni
+        if omni and layout:
+            if norm_answer(omni) == norm_answer(layout):
                 stats["agree"] += 1
-            elif INT_RE.match(norm_answer(oa)) and INT_RE.match(norm_answer(pa)):
-                r["answer_conflict"] = True
-                stats["conflict"] += 1
             else:
-                stats["format-differs"] += 1   # e.g. stacked fraction text vs LaTeX: trust the LaTeX
+                diffs.append([r["id"], omni, layout])
+                if INT_RE.match(norm_answer(omni)) and INT_RE.match(norm_answer(layout)):
+                    r["answer_conflict"] = True
+                    stats["conflict"] += 1
+                else:
+                    stats["written differently"] += 1
+    (WORK / "answer_diffs.json").write_text(json.dumps(diffs, ensure_ascii=False, indent=0), encoding="utf-8")
     return dict(stats)
 
 
@@ -344,6 +397,9 @@ def dedupe(recs: list[dict]) -> int:
                 rb = rs[idx[b]]
                 if rb["id"] in drop or S[a, b] < 0.93 or ra["paper"] == rb["paper"]:
                     continue
+                va, vb = (norm_answer(x.get("answer_latex") or x.get("answer")) for x in (ra, rb))
+                if INT_RE.match(va) and INT_RE.match(vb) and va != vb or S[a, b] < 0.97 and va and vb and va != vb:
+                    continue             # a variation on the same problem, not a repeat
                 # keep the copy from the harder/primary round (A division, earlier file), note the alias
                 keep, gone = (ra, rb)
                 if keep["round"].endswith(" B") and gone["round"].endswith(" A"):
@@ -367,7 +423,8 @@ def answer_fields(r: dict) -> dict:
         a = str(disp).strip().strip("$").strip()
         a = a.replace("−", "-").replace("–", "-")
         out["a"] = a
-        plain = re.sub(r"[\s,]", "", a)
+        plain = re.sub(r"\\[,!]|\{,\}", ",", a)
+        plain = plain.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", plain) else plain
         if INT_RE.match(plain) and 0 <= int(plain) <= 999 and not r.get("estimation") and not r.get("answer_conflict"):
             out["af"] = 1
     if r.get("answer_conflict"):
@@ -378,7 +435,9 @@ def answer_fields(r: dict) -> dict:
     return out
 
 
-CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ue000-\uf8ff\ufffd]")
+# file name of the wiki's figure, left behind in the statement text
+FIGNAME_RE = re.compile(r"\s*(?:AIME [\w -]*?|Pdfresizer\S*?)\.(?:png|gif|jpg)\b")
 
 
 def sanitize(recs: list[dict]) -> None:
@@ -388,10 +447,16 @@ def sanitize(recs: list[dict]) -> None:
             if r.get(k):
                 r[k] = CTRL_RE.sub("", r[k])
         if r.get("latex"):
-            r["latex"] = CTRL_RE.sub("", fix_escapes(r["latex"]))
+            t = CTRL_RE.sub("", fix_escapes(r["latex"]))
+            for old, new in CORRECTIONS["text"].get(r["id"], []):
+                if old not in t:
+                    print("  text correction no longer applies:", r["id"], old[:40])
+                t = t.replace(old, new)
+            r["latex"] = repair(FIGNAME_RE.sub("", t) if r["contest"] == "AIME" else t)
         if r.get("answer_latex"):
             r["answer_latex"] = CTRL_RE.sub("", fix_escapes(r["answer_latex"]))
-        r["solutions"] = [CTRL_RE.sub("", fix_escapes(s)) for s in r.get("solutions") or []]
+        known = str(int(r["answer"])) if r["contest"] == "AIME" and re.fullmatch(r"\d+", str(r.get("answer") or "")) else None
+        r["solutions"] = [repair(CTRL_RE.sub("", fix_escapes(s)), known) for s in r.get("solutions") or []]
 
 
 REVIEW_FILE = Path(__file__).with_name("topic_review.json")

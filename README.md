@@ -1,6 +1,6 @@
 # AIME Prep Archive
 
-A local study site for AIME preparation. It holds **9,830 past problems** from the AIME and similar
+A local study site for AIME preparation. It holds **10,044 past problems** from the AIME and similar
 short-answer competitions. Every problem is tagged by topic and sub-topic and rated on a single 1–10
 difficulty scale anchored to AIME problem numbers.
 
@@ -12,15 +12,15 @@ and it works offline. Your progress is saved in the browser's localStorage. Use 
 | Contest | Years | Papers | Problems | With official answer |
 |---|---|---|---|---|
 | AIME (I & II) | 1983–2026 | 71 | 1,065 | 1,065 |
-| HMMT February | 1998–2026 | 187 | 2,551 | 2,202 |
-| HMMT November | 2008–2026 | 76 | 1,236 | 1,219 |
-| PUMaC | 2007–2025 | 175 | 1,096 | 790 |
-| CMIMC | 2016–2026 | 59 | 563 | 525 |
-| BMT | 2012–2026 | 118 | 1,135 | 970 |
-| SMT (incl. ASMT 2015–16) | 2011–2025 | 149 | 1,391 | 1,290 |
-| HK IMO Preliminary Selection | 2002–2025 | 24 | 473 | 391 |
+| HMMT February | 1998–2026 | 187 | 2,608 | 2,256 |
+| HMMT November | 2008–2026 | 76 | 1,246 | 1,239 |
+| PUMaC | 2007–2025 | 175 | 1,213 | 918 |
+| CMIMC | 2016–2026 | 59 | 581 | 561 |
+| BMT | 2012–2026 | 118 | 1,135 | 981 |
+| SMT (incl. ASMT 2015–16) | 2011–2025 | 149 | 1,391 | 1,306 |
+| HK IMO Preliminary Selection | 2002–2025 | 24 | 485 | 484 |
 | Math Prize for Girls | 2009–2025 | 16 | 320 | 316 |
-| **Total** | | **875** | **9,830** | **8,768** |
+| **Total** | | **875** | **10,044** | **9,126** |
 
 Proof-based rounds are excluded: power rounds, HMIC, PUMaC individual finals, CMIMC TCS and the Math Prize Olympiad. So are
 non-math events (integration bees, programming). Proof and estimation questions inside other rounds are
@@ -87,7 +87,7 @@ uncertain.
 
 `site/` deploys to Vercel straight from the GitHub repo, with no build step. Every push to `main` redeploys it.
 Project settings: **Root Directory `site`**, Framework Preset **Other**, no build or install command. `site/vercel.json`
-also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~127 MB, so deploy through the Git integration,
+also sets these. The free plan caps CLI uploads at 100 MB and `site/` is ~130 MB, so deploy through the Git integration,
 not `vercel deploy`.
 
 **Sign-in.** Opening the site without a session shows `site/login.html`, which has **Sign in** and **Create account**
@@ -151,6 +151,7 @@ python pipeline/run_all.py --no-fetch   # rebuild from data already downloaded
 | Download PDFs | `fetch_pdfs.py` | `data/raw/pdf/<contest>/` |
 | Merge AIME sources | `ingest_datasets.py` | `data/work/aime.json` |
 | Split PDFs into problems | `extract_pdfs.py` | `site/img/**`, `data/work/pdf_problems.json` |
+| Draw 6 AIME figures the wiki has only as source | `draw_aime_figures.py` | `site/img/aime/` |
 | Coverage report | `qa.py` | console |
 | Classify, rate, write site data | `build.py` | `site/data/problems.js`, `site/data/sol/*.js` |
 | Handouts + practice sets | `build_handouts.py` | `site/data/handouts.js` |
@@ -166,16 +167,21 @@ stanfordmathtournament.org, and mathprize.atfoundation.org/experience/past-event
 left margin. Numbered instruction lists, answer sheets, sub-lists and page furniture are rejected. Each
 problem is cropped (text plus vector diagrams, stitched across page breaks). Answers are read from
 `Answer:` lines, boxed values, or answer tables in the official solutions. Scanned or broken PDFs (CMIMC
-2021, HK 2007/2008, HMMT 2000) fall back to pixel-based splitting.
+2021, HK 2007/2008, HMMT 2000) fall back to pixel-based splitting. Papers with unusual numbering (live rounds,
+crosswords, early HMMT) have their own label patterns in `LABELS`, and a few crops are set by hand in `MANUAL`.
+
+**How formatting is fixed.** `math_layout.py` reads fractions, radicals and exponents in printed answers back into
+LaTeX. `latex_fix.py` repairs broken LaTeX in statements and solutions (lost `$`, cut-off endings, wiki markup).
+`corrections.json` holds hand-checked answers, statement fixes and extra figures by problem id. Its answers override
+every other source, and `null` means "no answer". Fix a wrong answer there, then run `build.py` and `build_handouts.py`.
 
 ## Known limitations
 
 - Problem boundaries were found automatically. A crop can occasionally include a stray header line or miss
   a trailing figure. The original PDF is always one click away.
-- About 11% of problems have no extracted answer: mostly proof-style team problems, PUMaC 2007–08 and
-  2024 (no published solutions), and old Word-generated HMMT PDFs. Answers that lost formatting (stacked
-  fractions, radicals) are shown as the official answer image. Where the PDF and Omni-MATH disagree
-  (10 problems), the site shows both and never auto-marks you wrong.
+- About 9% of problems have no extracted answer: mostly proof-style team problems, PUMaC 2007–08 and
+  2024 (no published solutions), and old Word-generated HMMT PDFs. About 30 AIME and HMMT solutions are
+  still malformed because the source text is damaged.
 - On integer answers where both exist, PDF answers matched Omni-MATH's 94% of the time even before
   cleanup. Most mismatches were solution text on the same line, which the build strips.
 - Topics and difficulty are estimates (see above).

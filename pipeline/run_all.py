@@ -14,6 +14,7 @@ STEPS = [
     ("fetch_pdfs.py", True),       # download ~1,500 official PDFs (polite, cached)
     ("ingest_datasets.py", False), # AIME -> data/work/aime.json
     ("extract_pdfs.py", False),    # split PDFs into problems + crops + answers
+    ("draw_aime_figures.py", False),  # 6 AIME figures published only as Asymptote source
     ("qa.py", False),              # coverage report
     ("build.py", False),           # topics, difficulty, site/data/*.js
     ("build_handouts.py", False),  # sub-topic handouts + practice sets -> site/data/handouts.js

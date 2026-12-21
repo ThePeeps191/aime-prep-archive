@@ -208,7 +208,8 @@
     const tags = (p.g || []).map((g) => '<span class="chip">' + esc(App.TAGS[g].name) + '</span>').join(' ');
     let body;
     if (full) body = '<div class="pcard-body full">' + App.statementHTML(p) + '</div>';
-    else body = '<div class="pcard-body">' + (p.x ? App.prepLatex(App.previewText(p), null) : esc(App.previewText(p))) + '</div>';
+    else if (p.x || !p.m) body = '<div class="pcard-body">' + (p.x ? App.prepLatex(App.previewText(p), null) : esc(App.previewText(p))) + '</div>';
+    else body = '<div class="pcard-body pic">' + App.imgTag(p.m, 'stmt-img', App.title(p)) + '</div>'; // the printed problem: its extracted text has broken maths
     return '<a class="pcard' + cls + '" href="#/p/' + p.i + '">' +
       '<div class="pcard-head"><span class="pcard-title">' + esc(App.title(p)) + '</span>' + App.diffBadge(p.d) + App.topicChip(p.t) + tags +
       '<span class="spacer"></span>' + App.statusPill(p.i) + '</div>' + body + '</a>';

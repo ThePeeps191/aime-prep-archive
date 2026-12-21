@@ -26,12 +26,13 @@ import pymupdf
 from PIL import Image
 
 from common import PDF, SITE_IMG, WORK, read_json, write_json
+from math_layout import region_tex
 
 SCALE = 2.0          # render scale for crops (144 dpi)
 PAD = 3.0            # points of padding around crops
 MAX_IMG_W = 1100     # px; wider crops are downscaled
 
-NUM_RE = re.compile(r"^\s*(?:Problem\s+)?(\d{1,2})\s*[.)](?!\d)\s*(.*)$", re.I)
+NUM_RE = re.compile(r"^\s*(?:Problem\s+)?(\d{1,2})\*?\s*[.)](?!\d)\s*(.*)$", re.I)
 NUM_ONLY_RE = re.compile(r"^\s*(?:Problem\s+)?(\d{1,2})\s*[.:)]?\s*$", re.I)
 PROBLEM_WORD_RE = re.compile(r"^\s*Problem\s+(\d{1,2})\b\s*[.:]?\s*(.*)$", re.I)
 INSTRUCTION_RE = re.compile(
@@ -190,7 +191,7 @@ def candidates(all_lines: list[Line], junk: set[int]) -> list[Cand]:
                      and abs(X.yc - L.yc) < max(4.0, 0.6 * (L.y1 - L.y0)) and X.x0 > L.x1 - 2
                      and len(X.text.strip()) > 1]
             weak = not mates
-        sm = re.match(r"^\s*(?:Problem\s+)?\d{1,2}\s*([.):]?)", t, re.I)
+        sm = re.match(r"^\s*(?:Problem\s+)?\d{1,2}\*?\s*([.):]?)", t, re.I)
         style = ("P" if re.match(r"^\s*Problem", t, re.I) else "") + (sm.group(1) if sm else "")
         out.append(Cand(i, L, num, rest, bool(INSTRUCTION_RE.search(t)), weak, style))
     return out
@@ -297,6 +298,55 @@ def render(page, rect: pymupdf.Rect) -> Image.Image:
     return Image.frombytes("L", (pix.width, pix.height), pix.samples)
 
 
+def render_tight(page, r: pymupdf.Rect, top: float, bot: float) -> Image.Image:
+    """Render r grown to the ink that touches it (tall operators, accents), padded but never past top..bot."""
+    ink = page_ink(page)
+    H, W = ink.shape
+    y0, y1 = max(0, int(max(top, r.y0 - 25) * 2)), min(H, int(min(bot, r.y1 + 25) * 2))
+    x0, x1 = max(0, int(r.x0 * 2)), min(W, int(r.x1 * 2) + 1)
+    cols = ink[max(y0, int(r.y0 * 2)): min(y1, int(r.y1 * 2) + 1)].any(axis=0)
+    for _ in range(80):                                  # sideways while ink continues within 3 pt
+        if x1 < W - 4 and cols[x1: x1 + 6].any():
+            x1 += 1
+        elif x0 > 4 and cols[max(0, x0 - 6): x0].any():
+            x0 -= 1
+        else:
+            break
+    rows = ink[:, x0:x1].any(axis=1)
+    a, b = max(y0, int(r.y0 * 2)), min(y1, int(r.y1 * 2) + 1)
+    while a > y0 and rows[max(y0, a - 5): a].any():
+        a -= 1
+    while b < y1 and rows[b: min(y1, b + 5)].any():
+        b += 1
+    on = np.where(rows[a:b])[0]
+    if len(on):
+        a, b = a + int(on[0]), a + int(on[-1]) + 1
+    box = pymupdf.Rect(x0 / 2 - PAD, max(a / 2 - PAD, top), x1 / 2 + PAD, min(b / 2 + PAD, bot)) & page.rect
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), clip=box, colorspace=pymupdf.csGRAY, alpha=False)
+    return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+
+def render_answer(page, rect: pymupdf.Rect) -> Image.Image:
+    """Crop an answer, without slivers of the lines above and below."""
+    r = pymupdf.Rect(rect)
+    ink = page_ink(page)
+    x0, x1 = max(0, int(r.x0 * 2) - 2), min(ink.shape[1], int(r.x1 * 2) + 1)
+    a, b = max(0, int((r.y0 - PAD) * 2)), min(ink.shape[0], int((r.y1 + PAD) * 2))
+    while x1 < ink.shape[1] - 2 and ink[a:b, x1: x1 + 2].any() and x1 < r.x1 * 2 + 8:
+        x1 += 1
+    rows = ink[a:b, x0:x1].any(axis=1)
+    lim = len(rows) // 3
+    if rows[0]:
+        gap = np.where(~rows[:lim])[0]
+        a += int(gap[0]) if len(gap) else 0
+    if rows[-1]:
+        gap = np.where(~rows[::-1][:lim])[0]
+        b -= int(gap[0]) if len(gap) else 0
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), clip=pymupdf.Rect(x0 / 2 - 1, a / 2, x1 / 2 + 1, b / 2) & page.rect,
+                          colorspace=pymupdf.csGRAY, alpha=False)
+    return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+
 def save_png(images: list[Image.Image], path) -> None:
     if len(images) == 1:
         img = images[0]
@@ -316,27 +366,160 @@ def save_png(images: list[Image.Image], path) -> None:
     img.save(path, optimize=True)
 
 
-def segment(doc) -> tuple[list[dict], list[list[Line]]]:
+# everything from such a line down is page furniture, not part of the last problem above it
+CUT_RE = re.compile(r"^\s*(Organization|Name\s*:|Team\s*:|School\s*:|Write answers in table|Version [A-Z]\s*$|Proposed by|\(?Please turn over|\(?Turn over|©\s*20\d\d|Team \(Set (One|Two)\)|Questions \d+ to \d+ carr|"
+                    r"(\d(\.\d)?\s+)?(Across|Down)(\s+and to the (left|right))?\s*(\(.*)?$|School\s*:|"
+                    r"Solution\.|[-–—]?\s*END OF (PAPER|TEST|EXAM)|.*\bTeam ID\s*#)", re.I)
+# Papers whose problems are not simply numbered 1, 2, 3 ... : (pages to use, label pattern). Problems are numbered in
+# the order their labels appear in the problems file; the solutions file is matched by label.
+WORDS = "One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten"
+LIVE = r"^\s*([1-8]\.[1-3](?=\s+[^\s·,.\-−])|Calculus \d|Estimation \d|Miscellaneous(?: \d)?)\b"
+LABELS: dict[str, tuple[slice, str]] = {
+    "hmmt-1998-feb-calc": (slice(1, None), rf"^\s*Question ({WORDS})\b"),
+    "hmmt-1998-feb-geo": (slice(1, None), rf"^\s*Question ({WORDS})\b"),
+    "hmmt-1998-feb-team": (slice(None), r"^\s*Part (I+)\b"),
+    "hmmt-2000-feb-guts": (slice(None), r"^\s*Problem Gu(\d+)\b"),
+    "hmmt-nov-2019-nov-thm": (slice(None), r"^\s*(\d{1,2})\. "),
+    "cmimc-2017-cs": (slice(1, None), r"^\s*(\d{1,2})\. "),
+    "cmimc-2017-nt": (slice(1, 3), r"^\s*(\d{1,2})\. "),
+    "cmimc-2018-cs": (slice(1, None), r"^\s*(\d{1,2})\. "),
+    "cmimc-2018-team": (slice(1, None, 2), r"^\s*(\d{1,2}-[12])\. "),
+    "pumac-2010-team_round": (slice(None), r"^[\s•]*(\d+ (?:Across|Down))\b"),
+    "pumac-2011-team_round": (slice(1, None), r"^[\s•]*(\d+ (?:Across|Down))\b"),
+    "pumac-2012-team_round": (slice(1, None), r"^\s*(\d+)\. (?:Problem: )?\(\d digits?\)"),
+    "pumac-2017-live_round": (slice(None), LIVE),
+    "pumac-2018-live_round": (slice(None), LIVE),
+    "pumac-2019-live_round": (slice(None), LIVE),
+}
+# Figures set beside two problems at once: crop rectangles by hand (page 0, in 1/100 inch), text first, then its figure.
+MANUAL: dict[tuple[str, int], list[tuple[float, float, float, float]]] = {
+    ("hmmt-nov-2026-nov-gen", 4): [(108, 404, 540, 458), (574, 416, 742, 546)],
+    ("hmmt-nov-2026-nov-gen", 5): [(108, 461, 540, 518)],
+    ("hmmt-nov-2026-nov-thm", 1): [(112, 153, 577, 203), (604, 152, 734, 279)],
+    ("hmmt-nov-2026-nov-thm", 2): [(112, 212, 577, 312)],
+    ("hmmt-nov-2024-nov-thm", 9): [(112, 857, 616, 891)],
+    ("hmmt-nov-2024-nov-thm", 10): [(106, 901, 616, 985), (624, 874, 754, 986)],
+}
+# section headings that sit at the number margin of a scanned paper (index among the detected starts)
+SCAN_HEADINGS = {"hk-prelim-2007-prelim": {0, 1, 22, 23}}
+
+
+def label_chain(pid: str, doc_lines, junk: set[int], order: list[str] | None = None, everywhere: bool = False):
+    """Problem starts of a paper in LABELS. `order` is the label sequence of the problems file."""
+    pages, pat = LABELS[pid]
+    keep = set(range(len(doc_lines))) if everywhere else set(range(len(doc_lines))[pages])
+    chain, names, i = [], [], -1
+    for p, lines in enumerate(doc_lines):
+        for L in lines:
+            i += 1
+            m = re.match(pat, L.text) if p in keep else None
+            if not m:
+                continue
+            name = m.group(1)
+            if name == "Miscellaneous":      # printed without its number
+                name = "Miscellaneous 2"
+            if pid == "pumac-2012-team_round":
+                name = f"#{len(names) + 1}"  # three sections reuse the numbers; both files keep one order
+            if name in names or (order and name not in order):
+                continue
+            names.append(name)
+            junk.discard(id(L))
+            chain.append(Cand(i, L, (order or names).index(name) + 1, L.text[m.end():], False))
+    return chain, names
+
+
+_INK: dict = {}
+LABEL_ORDER: dict[str, list[str]] = {}
+
+
+def page_ink(page) -> np.ndarray:
+    """Boolean ink map of a page at 2 px per point."""
+    key = (page.parent.name, page.number)
+    if key not in _INK:
+        if len(_INK) > 40:
+            _INK.clear()
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), colorspace=pymupdf.csGRAY, alpha=False)
+        a = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.stride)[:, : pix.width]
+        _INK[key] = a < 170
+    return _INK[key]
+
+
+def white_gap(page, lo: float, hi: float, x0: float = 0, x1: float = 9e9) -> tuple[float, float] | None:
+    """The gap that separates two problems: the lowest blank band in lo..hi of a paragraph gap's height."""
+    ink = page_ink(page)
+    a, b = max(0, int(lo * 2)), min(ink.shape[0], int(hi * 2))
+    if b - a < 2:
+        return None
+    rows = ink[a:b, max(0, int(x0 * 2)): int(min(x1, page.rect.width) * 2)].any(axis=1)
+    runs, y = [], 0
+    while y < len(rows):
+        if not rows[y]:
+            s = y
+            while y < len(rows) and not rows[y]:
+                y += 1
+            runs.append((s, y))
+        else:
+            y += 1
+    runs = [r for r in runs if r[1] < len(rows)]       # must be closed by ink below
+    if not runs:
+        return None
+    tall = max(e - s for s, e in runs)
+    if tall < 2:
+        return None
+    s, e = [r for r in runs if r[1] - r[0] >= min(10, 0.6 * tall)][-1]
+    return (a + s) / 2, (a + e) / 2
+
+
+def furniture_cut(page, lines: list[Line], junk: set[int], top: float, bot: float) -> float:
+    """Lowest y that still belongs to the problem (footers, answer sheets and page numbers start below it)."""
+    below = [L for L in lines if L.y0 > top + 4 and L.yc < bot]
+    for L in below:
+        t = L.text.strip()
+        rule = SEPARATOR_RE.match(t) and len(t) > 25
+        header = id(L) in junk and HEADER_WORD_RE.search(t) and re.search(r"ROUND|TOURNAMENT", t, re.I)
+        last = PAGE_NUM_RE.match(t) and L.y0 > 0.5 * page.rect.height and not any(X.y0 > L.y1 for X in below if id(X) not in junk
+                                                                                 and not CUT_RE.match(X.text)) \
+            and L.y0 - max([X.y1 for X in below if X.yc < L.y0 - 2 and X is not L], default=top) > 14
+        if CUT_RE.match(t) or rule or header or last:
+            bot = min(bot, L.y0 - 1)
+    return bot
+
+
+def segment(doc, statements: bool = True, pid: str = "", order: list[str] | None = None) -> tuple[list[dict], list[list[Line]]]:
     """Return problem segments: [{num, parts:[(pno, [lines], y_top, y_bot)], cand}]"""
     doc_lines = [page_lines(doc[p], p) for p in range(len(doc))]
     heights = [doc[p].rect.height for p in range(len(doc))]
     junk = junk_flags(doc_lines, heights)
     flat = [L for ls in doc_lines for L in ls]
-    chain = best_chain(candidates(flat, junk))
+    chain = []
+    if pid in LABELS:
+        chain, names = label_chain(pid, doc_lines, junk, order, everywhere=not statements)
+        if statements:
+            LABEL_ORDER[pid] = names
+        elif len(chain) < 0.6 * len(order or [1]):
+            chain = []                   # the solutions are numbered normally
+    if not chain:
+        chain = best_chain(candidates(flat, junk))
+    pages = set(range(len(doc))[LABELS[pid][0]]) if statements and pid in LABELS else None
+    return cut_segments(doc, doc_lines, junk, chain, statements, pages, to_end=pid == "hmmt-1998-feb-team"), doc_lines
+
+
+def cut_segments(doc, doc_lines, junk, chain, statements: bool = True, pages: set[int] | None = None,
+                 to_end: bool = False) -> list[dict]:
+    heights = [doc[p].rect.height for p in range(len(doc))]
 
     def start_top(S: Line) -> float:
-        # small raised pieces just above a problem's first line (tower exponents, stacked
-        # fractions) belong to that problem, not to the one before it
-        top = S.y0
-        h = S.y1 - S.y0
-        for L in doc_lines[S.page]:      # tall glyphs on the same row (radicals, brackets)
-            if L is not S and id(L) not in junk and abs(L.yc - S.yc) < 0.5 * h and L.y0 < top:
-                top = L.y0
-        for _ in range(3):
-            for L in doc_lines[S.page]:
-                if L is not S and id(L) not in junk and L.size < 0.88 * S.size and top - 6 < L.y1 and S.y0 - 22 < L.y0 < top:
-                    top = L.y0
-        return top - 1.5
+        # Pieces raised above a problem's first line (numerators, upper limits, tower exponents) belong to it.
+        # The page itself shows where the previous problem ends: look for the blank band between them.
+        h = min(S.y1 - S.y0, 14)
+        above = [L.yc for L in doc_lines[S.page] if L is not S and L.yc < S.yc - 0.8 * h and (L.x0 <= S.x0 + 45 or id(L) in junk)]
+        lo = max(max(above, default=0), S.y0 - 80)
+        W = doc[S.page].rect.width
+        for x0, x1 in ((0, 9e9), (0, S.x0 + 0.5 * W), (0, S.x0 + 0.3 * W)):    # a figure beside the text can bridge the gap
+            g = white_gap(doc[S.page], lo, S.yc, x0, x1)
+            if g:
+                return max(g[0] + 0.5, g[1] - 2.5)
+        return S.y0 - 1.5
 
     tops = [start_top(c.line) for c in chain]
     segs = []
@@ -349,15 +532,32 @@ def segment(doc) -> tuple[list[dict], list[list[Line]]]:
             # last problem: allow one continuation page if it has no title-like content
             if start.page + 1 < len(doc) and continuation_ok(doc_lines[start.page + 1], junk, start):
                 last_page = start.page + 1
+            if to_end:
+                last_page = len(doc) - 1
         for p in range(start.page, last_page + 1):
+            if pages is not None and p not in pages:
+                continue                 # cover sheet between two sets
             top = tops[k] if p == start.page else 0
             bot = tops[k + 1] if (nxt and p == nxt.page) else heights[p]
-            ls = [L for L in doc_lines[p] if id(L) not in junk and L.y0 >= top and L.yc < bot]
-            if nxt is None or p != nxt.page or ls:
+            if statements:               # a solutions file keeps its solutions
+                bot = furniture_cut(doc[p], doc_lines[p], junk, top, bot)
+            ls = []
+            for L in doc_lines[p]:
+                if not (top <= L.yc < bot):
+                    continue
+                if id(L) in junk:        # an ordinary next line of the paragraph is text, whatever words it holds
+                    q = ls[-1] if ls else None
+                    if not (q and -3 < L.y0 - q.y1 < 0.45 * (q.y1 - q.y0) and abs(L.x0 - q.x0) < 30 and not CUT_RE.match(L.text)):
+                        continue
+                ls.append(L)
+            if ls or p == start.page:
                 parts.append((p, ls, top, bot))
+            if statements and bot < heights[p] and not (nxt and p == nxt.page) and any(CUT_RE.match(L.text) for L in doc_lines[p] if abs(L.y0 - 1 - bot) < 0.1):
+                if any(re.match(r"\s*(Proposed by|Solution\.)", L.text) for L in doc_lines[p] if abs(L.y0 - 1 - bot) < 0.1):
+                    break
         if parts and any(ls for _, ls, _, _ in parts):
             segs.append({"num": c.num, "parts": parts, "cand": c})
-    return segs, doc_lines
+    return segs
 
 
 def ink_lines(page, top_skip=0.03):
@@ -390,7 +590,7 @@ def ink_lines(page, top_skip=0.03):
     return [tuple(m) for m in merged]
 
 
-def image_segment(doc, expected: int | None = None, skip_first: bool = False) -> list[dict]:
+def image_segment(doc, expected: int | None = None, skip_first: bool = False, headings: set[int] | None = None) -> list[dict]:
     """Fallback for PDFs without a text layer: problem starts are lines at the hanging-indent margin."""
     pages = [[] if (skip_first and p == 0) else ink_lines(doc[p]) for p in range(len(doc))]
 
@@ -416,7 +616,11 @@ def image_segment(doc, expected: int | None = None, skip_first: bool = False) ->
         return []
     starts = [(p, l) for p, ls in enumerate(pages) if p in page_margin for l in ls
               if page_margin[p][0] <= l[2] <= page_margin[p][1] and 4 < (l[1] - l[0]) < 48]
-    if expected and len(starts) > expected:
+    if headings:
+        # a heading still ends the problem above it
+        stops = [s for i, s in enumerate(starts) if i in headings]
+        starts = [s for i, s in enumerate(starts) if i not in headings]
+    elif expected and len(starts) > expected:
         starts = starts[len(starts) - expected:]      # drop cover-page instruction items
     segs = []
     for k, (p, l) in enumerate(starts):
@@ -426,6 +630,8 @@ def image_segment(doc, expected: int | None = None, skip_first: bool = False) ->
         for q in range(p, last_page + 1):
             top = l[0] if q == p else 0
             bot = nxt[1][0] if (nxt and q == nxt[0]) else doc[q].rect.height
+            if headings:
+                bot = min([bot] + [l2[0] for p2, l2 in stops if p2 == q and l2[0] > top])
             ls = [x for x in pages[q] if x[0] >= top - 0.5 and x[1] <= bot + 0.5]
             if ls:
                 parts.append((q, ls, top, bot))
@@ -437,6 +643,10 @@ def image_segment(doc, expected: int | None = None, skip_first: bool = False) ->
 def crop_ink_parts(doc, parts) -> list[Image.Image]:
     images = []
     for q, ls, top, bot in parts:
+        W, H = doc[q].rect.width, doc[q].rect.height
+        while len(ls) > 1 and ls[-1][0] > 0.8 * H and ls[-1][3] - ls[-1][2] < 0.32 * W and ls[-1][0] - ls[-2][1] > 9 \
+                and abs((ls[-1][2] + ls[-1][3]) / 2 - W / 2) < 0.08 * W:
+            ls = ls[:-1]                 # centred page number / "END OF PAPER"
         r = pymupdf.Rect(min(x[2] for x in ls), min(x[0] for x in ls), max(x[3] for x in ls), max(x[1] for x in ls))
         if r.height > 3 and r.width > 3:
             images.append(render(doc[q], r))
@@ -470,6 +680,16 @@ def continuation_ok(lines: list[Line], junk: set[int], start: Line) -> bool:
     return first.x0 >= start.x0 + 4 and not first.bold
 
 
+def crop_manual(doc, boxes) -> list[Image.Image]:
+    out = []
+    for b in boxes:
+        pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), clip=pymupdf.Rect(*[v * 0.72 for v in b]), colorspace=pymupdf.csGRAY)
+        im = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        ink = im.point(lambda v: 255 if v < 200 else 0).getbbox()
+        out.append(im.crop(ink) if ink else im)
+    return out
+
+
 def crop_parts(doc, parts, *, max_bottom=None) -> list[Image.Image]:
     images = []
     for pno, ls, top, bot in parts:
@@ -480,12 +700,14 @@ def crop_parts(doc, parts, *, max_bottom=None) -> list[Image.Image]:
         for dr in drawing_rects(page):
             cy = (dr.y0 + dr.y1) / 2
             if top - 2 <= cy <= bot and dr.y0 >= top - 30:
+                if pno != parts[0][0] and dr.y1 < 0.13 * page.rect.height:
+                    continue             # logo / rule at the head of a continuation page
                 r |= dr
-        r.y0 = max(r.y0, top - 1)
+        r.y0 = max(r.y0, top)
         r.y1 = min(r.y1, bot)
         if r.height < 4 or r.width < 4:
             continue
-        images.append(render(page, r))
+        images.append(render_tight(page, r, top, bot))
     return images
 
 
@@ -676,7 +898,7 @@ def process_paper(paper: dict) -> dict:
     if image_mode:
         res["warnings"].append("image-only pdf")
     else:
-        segs, _ = segment(doc)
+        segs, _ = segment(doc, pid=pid)
         if not segs:
             res["warnings"].append("no problems found")
 
@@ -696,7 +918,7 @@ def process_paper(paper: dict) -> dict:
         if paper["contest"] == "HK-Prelim":
             for n, a in hk_answer_table(sdoc).items():
                 answers.setdefault(n, {**a, "doc": sdoc})
-        ssegs, _ = segment(sdoc)
+        ssegs, _ = segment(sdoc, statements=False, pid=pid, order=LABEL_ORDER.get(pid))
         for s in ssegs:
             n = s["num"]
             sol_pages.setdefault(n, s["parts"][0][0] + 1) if kind == "solutions" else None
@@ -725,7 +947,8 @@ def process_paper(paper: dict) -> dict:
 
     if image_mode:
         # scanned / printed-to-image PDF: cut problems from the pixels
-        for s in image_segment(doc, 20 if paper["contest"] == "HK-Prelim" else None, skip_first=paper["contest"] == "HK-Prelim"):
+        for s in image_segment(doc, 20 if paper["contest"] == "HK-Prelim" else None, skip_first=paper["contest"] == "HK-Prelim",
+                               headings=SCAN_HEADINGS.get(pid)):
             imgs = crop_ink_parts(doc, s["parts"])
             if not imgs:
                 continue
@@ -749,8 +972,13 @@ def process_paper(paper: dict) -> dict:
         all_ls = [L for _, ls, _, _ in s["parts"] for L in ls]
         if not all_ls:
             continue
-        text, pts = clean_problem_text(lines_text(all_ls))
-        imgs = crop_parts(doc, s["parts"])
+        raw = lines_text(all_ls)
+        if pid in LABELS:
+            pat = LABELS[pid][1].lstrip("^")
+            raw = re.sub(r"(?m)^[ \t]*" + pat + r"[.:]*[ \t]*|" + pat + r"[.:]*[ \t]*(?=\[)", " ", raw, count=1)
+        text, pts = clean_problem_text(raw)
+        manual = MANUAL.get((pid, s["num"]))
+        imgs = crop_manual(doc, manual) if manual else crop_parts(doc, s["parts"])
         rel = None
         if imgs:
             out = img_dir / f"{pid}-{n}.png"
@@ -762,10 +990,16 @@ def process_paper(paper: dict) -> dict:
         if a:
             atext = re.sub(r"\s+", " ", a["text"]).strip()
             rec["answer"] = atext
-            simple = bool(SIMPLE_ANS.match(atext.replace(",", "").replace("−", "-").replace("–", "-"))) and not a["stacked"]
+            if a.get("rect") is not None:
+                try:
+                    rec["answer_tex"], a["rect"] = region_tex(a["doc"][a["page"]], a["rect"], n)
+                except Exception as e:
+                    res["warnings"].append(f"answer layout {n}: {e}")
+            shown = rec.get("answer_tex") or atext
+            simple = bool(SIMPLE_ANS.match(shown.replace(",", "").replace("−", "-").replace("–", "-")))
             if a.get("rect") is not None and not simple:
                 try:
-                    im = render(a["doc"][a["page"]], a["rect"])
+                    im = render_answer(a["doc"][a["page"]], a["rect"])
                     out = img_dir / f"{pid}-{n}-ans.png"
                     save_png([im], out)
                     rec["answer_img"] = f"img/{paper['contest'].lower()}/{pid}-{n}-ans.png"

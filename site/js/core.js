@@ -272,7 +272,8 @@
     s = String(s == null ? '' : s).trim();
     s = s.replace(/^\$+|\$+$/g, '');
     s = s.replace(/\\boxed\{([^{}]*)\}/g, '$1');
-    s = s.replace(/\\(left|right|displaystyle|,|;|!|:|quad|qquad)/g, '');
+    s = s.replace(/\\(left|right|displaystyle|quad|qquad|limits|bigg?|Bigg?)(?![A-Za-z])|\\[,;!:]/g, '');
+    s = s.replace(/\{,\}/g, ',');
     s = s.replace(/\\[dt]frac/g, '\\frac');
     s = s.replace(/\\text(rm|bf)?\{([^{}]*)\}/g, '$2').replace(/\\mathrm\{([^{}]*)\}/g, '$1');
     s = s.replace(/[−–—]/g, '-').replace(/[·×]|\\cdot|\\times/g, '*');
@@ -288,7 +289,7 @@
     s = s.replace(/√\s*\(([^()]*)\)/g, 'sqrt($1)').replace(/√\s*(\d+|[a-z])/g, 'sqrt($1)');
     s = s.replace(/[{}]/g, (c) => (c === '{' ? '(' : ')'));
     s = s.replace(/\s+/g, '').toLowerCase();
-    s = s.replace(/,(?=\d{3}(\D|$))/g, ''); // 1,234 -> 1234
+    if (/^-?\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, ''); // 1,234 -> 1234, but (505,121) stays a pair
     return s;
   }
   App.normAns = normAns;
@@ -371,10 +372,19 @@
       const a2 = p.a2 ? App.checkAnswer(Object.assign({}, p, { ax: 0, a: p.a2 }), input).verdict : 'unsure';
       return { verdict: a1 === 'correct' || a2 === 'correct' ? 'correct' : 'unsure' };
     }
+    // "A or B": either printed form is right
+    const forms = String(p.a).replace(/\s*\([a-z ]{6,}\)\s*$/i, '').split(/\s*\\text\{\s*or\s*\}\s*|\s+or\s+/i).filter((t) => t.trim());
+    if (forms.length > 1) {
+      const vs = forms.map((a) => App.checkAnswer(Object.assign({}, p, { a: a, af: 0 }), input).verdict);
+      if (vs.includes('correct')) return { verdict: 'correct' };
+      if (normAns(p.a) === normAns(input)) return { verdict: 'correct' };
+      return { verdict: 'unsure' };
+    }
+    const spaced = /\d\s+\d/.test(String(p.a));   // "1 512" is a list or a broken fraction, never the number 1512
     const want = normAns(p.a);
     const got = normAns(input);
     if (!got) return { verdict: 'unsure' };
-    if (/^-?\d+$/.test(want)) {
+    if (/^-?\d+$/.test(want) && !spaced) {
       // integer official answers are reliable: any other number is wrong
       const gi = evalExpr(got);
       if (gi === null) return { verdict: 'unsure' };
@@ -384,6 +394,7 @@
     // compare as sets of comma-separated values (order-insensitive), e.g. "(505,1212)"
     const strip = (x) => x.replace(/^\((.*)\)$/, '$1');
     if (strip(want) === strip(got)) return { verdict: 'correct' };
+    if (spaced) return { verdict: 'unsure' };
     const wv = evalExpr(want);
     const gv = evalExpr(got);
     if (wv !== null && gv !== null) {
