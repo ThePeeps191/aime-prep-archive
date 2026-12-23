@@ -1,6 +1,6 @@
 # AIME Prep Archive
 
-A local study site for AIME preparation. It holds **10,044 past problems** from the AIME and similar
+A local study site for AIME preparation. It holds **10,043 past problems** from the AIME and similar
 short-answer competitions. Every problem is tagged by topic and sub-topic and rated on a single 1–10
 difficulty scale anchored to AIME problem numbers.
 
@@ -12,7 +12,7 @@ and it works offline. Your progress is saved in the browser's localStorage. Use 
 | Contest | Years | Papers | Problems | With official answer |
 |---|---|---|---|---|
 | AIME (I & II) | 1983–2026 | 71 | 1,065 | 1,065 |
-| HMMT February | 1998–2026 | 187 | 2,608 | 2,231 |
+| HMMT February | 1998–2026 | 187 | 2,607 | 2,230 |
 | HMMT November | 2008–2026 | 76 | 1,246 | 1,239 |
 | PUMaC | 2007–2025 | 175 | 1,213 | 918 |
 | CMIMC | 2016–2026 | 59 | 581 | 561 |
@@ -20,7 +20,7 @@ and it works offline. Your progress is saved in the browser's localStorage. Use 
 | SMT (incl. ASMT 2015–16) | 2011–2025 | 149 | 1,391 | 1,306 |
 | HK IMO Preliminary Selection | 2002–2025 | 24 | 485 | 484 |
 | Math Prize for Girls | 2009–2025 | 16 | 320 | 316 |
-| **Total** | | **875** | **10,044** | **9,099** |
+| **Total** | | **875** | **10,043** | **9,098** |
 
 Proof-based rounds are excluded: power rounds, HMIC, PUMaC individual finals, CMIMC TCS and the Math Prize Olympiad. So are
 non-math events (integration bees, programming). Proof and estimation questions inside other rounds are
@@ -181,7 +181,9 @@ left margin. Numbered instruction lists, answer sheets, sub-lists and page furni
 problem is cropped (text plus vector diagrams, stitched across page breaks). Answers are read from
 `Answer:` lines, boxed values, or answer tables in the official solutions. Scanned or broken PDFs (CMIMC
 2021, HK 2007/2008, HMMT 2000) fall back to pixel-based splitting. Papers with unusual numbering (live rounds,
-crosswords, early HMMT) have their own label patterns in `LABELS`, and a few crops are set by hand in `MANUAL`.
+crosswords, early HMMT) have their own label patterns in `LABELS`, and a few crops are set by hand in `MANUAL` or trimmed
+in `EDGES`. `SECTIONS` lists the introductions shared by several problems (HMMT team and theme rounds): each of those
+problems shows the introduction above its own text.
 
 **How formatting is fixed.** `math_layout.py` reads fractions, radicals and exponents in printed answers back into
 LaTeX. `latex_fix.py` repairs broken LaTeX in statements and solutions (lost `$`, cut-off endings, wiki markup).

@@ -390,7 +390,68 @@ LABELS: dict[str, tuple[slice, str]] = {
     "pumac-2017-live_round": (slice(None), LIVE),
     "pumac-2018-live_round": (slice(None), LIVE),
     "pumac-2019-live_round": (slice(None), LIVE),
+    "hk-prelim-2003-prelim": (slice(1, 2), r"^\s*(\d{1,2})\.(?!\d)"),        # the next page repeats them in Chinese
 }
+# Introductions shared by several problems: (first, last, start of the introduction). Each of those problems shows it above
+# its own text, and the problem printed before it ends there. A bare heading (no text under it) is only cut off.
+SECTIONS: dict[str, list[tuple[int, int, str]]] = {
+    "hmmt-1998-feb-team": [(1, 3, "Power Question")],
+    "hmmt-2002-feb-team": [(1, 3, "Palindromes"), (4, 5, "Floor functions"), (6, 7, "In problems 6"), (8, 12, "Luck of the dice")],
+    "hmmt-2003-feb-team": [(1, 10, "Completions and Con"), (4, 10, "De.{1,2}ne a k-con"), (7, 10, "A cell of a 2-con")],
+    "hmmt-2004-feb-team": [(1, 7, "A Build-It-Yourself"), (5, 7, "A pair of successive"), (8, 12, "Written In The Stars"),
+                           (9, 12, "Let T be the set"), (10, 12, "Now suppose further"), (13, 16, "Sigma City"), (14, 16, "Let σ")],
+    "hmmt-2005-feb-team1": [(1, 7, "Disconnected Domino"), (8, 11, "An Interlude"), (12, 15, "Early Re-tile")],
+    "hmmt-2005-feb-team2": [(1, 6, "Disconnected Domino"), (7, 10, "An Interlude"), (11, 15, "Early Re-tile")],
+    "hmmt-2006-feb-team1": [(1, 5, "Mobotics"), (6, 10, "Polygons"), (11, 15, "What do the following")],
+    "hmmt-2006-feb-team2": [(1, 5, "Mobotics"), (6, 10, "Polygons"), (11, 15, "What do the following")],
+    "hmmt-2007-feb-team1": [(1, 10, ".*and You: Fun"), (11, 14, "Grab Bag")],
+    "hmmt-2007-feb-team2": [(11, 11, "Adult Acorns")],
+    "hmmt-2008-feb-team1": [(1, 4, "Lattice Walks"), (5, 9, "Lattice and Centroids"), (10, 14, "Incircles")],
+    "hmmt-2008-feb-team2": [(1, 4, "Tropical Mathematics"), (5, 9, "Juggling"), (10, 15, "Incircles")],
+    "hmmt-nov-2008-nov-gen2": [(1, 5, "Chessboards")],
+    "hmmt-nov-2008-nov-team": [(1, 6, "Unit Fractions"), (7, 7, "Juicy Numbers")],
+    "hmmt-2009-feb-team1": [(1, 99, "A graph consists")],
+    "hmmt-2009-feb-team2": [(1, 99, "A graph consists")],
+    "hmmt-nov-2009-nov-gen2": [(6, 10, "Five Guys")],
+    "hmmt-nov-2009-nov-team": [(1, 3, "Down the In"), (4, 8, "Bouncy Balls"), (6, 7, "Now a ball is launched"),
+                               (8, 8, "In this .{1,2}nal problem"), (9, 11, "Super Mario")],
+    "hmmt-nov-2010-nov-gen2": [(1, 5, "StarCraft"), (6, 10, "Unfair Coins")],
+    "hmmt-nov-2010-nov-team": [(1, 4, "Polyhedron Hopping"), (5, 7, "Circles in Circles"), (8, 10, "Linear\\? What")],
+    "hmmt-2011-feb-team1": [(4, 5, "Complex Numbers"), (6, 10, "Coin Flipping"), (11, 12, "Geometry"), (13, 15, "Last Writes")],
+    "hmmt-2011-feb-team2": [(2, 4, "Complex Numbers"), (5, 5, "Warm Up Your"), (6, 8, "The Euler Totient"),
+                            (9, 13, "Introduction to the Symmedian"), (14, 15, "Last Writes")],
+    "hmmt-nov-2011-nov-thm": [(1, 5, "Fish"), (6, 10, "Circles and Tangents")],
+    "hmmt-nov-2011-nov-team": [(5, 7, "C Coloring")],
+    "hmmt-nov-2012-nov-thm": [(1, 5, "Power Towers"), (6, 10, "Rock-paper-scissors")],
+    "hmmt-nov-2012-nov-team": [(1, 3, "Divisors"), (4, 7, "Permutations"), (8, 10, "Circumcircles")],
+    "hmmt-nov-2013-nov-thm": [(1, 5, "Traveling"), (6, 10, "Bases")],
+    "hmmt-nov-2013-nov-team": [(1, 3, "Expected Value"), (4, 7, "Power of a Point"), (8, 10, "Periodicity")],
+    "hmmt-nov-2014-nov-thm": [(1, 5, "Townspeople and Goons"), (6, 10, "Parabolas")],
+    "hmmt-nov-2014-nov-team": [(1, 3, "Mins and Maxes"), (4, 7, "Enumeration"), (8, 10, "Hexagons")],
+}
+# The same for single passages: (page, x0, y0, x1, y1) in points, shown above the problem.
+_RELAY, _PATHS = (4, 40, 126, 560, 415), (3, 40, 357, 560, 444.5)
+ABOVE: dict[tuple[str, int], list[tuple[float, float, float, float, float]]] = {
+    ("hmmt-2019-feb-guts", 33): [(4, 40, 126, 560, 690)],
+    ("hmmt-2019-feb-guts", 34): [_RELAY, (5, 40, 66, 560, 428)],
+    ("hmmt-2019-feb-guts", 35): [_RELAY, (5, 40, 66, 560, 428)],
+    ("hmmt-2019-feb-guts", 36): [_RELAY, (5, 40, 445, 560, 615)],
+    ("hmmt-2002-feb-guts", 23): [_PATHS],
+    ("hmmt-2002-feb-guts", 24): [_PATHS],
+}
+# Problems whose crop needs help: top and bottom edge on the page in points (None = as detected). The crop is then
+# everything printed between them, whatever it is made of.
+EDGES: dict[tuple[str, int], tuple[float | None, float | None]] = {
+    ("hmmt-2013-feb-team", 9): (None, None), ("hmmt-2012-feb-comb", 3): (None, None), ("hmmt-2008-feb-comb", 6): (None, None),
+    ("hmmt-2008-feb-guts", 6): (None, 512), ("mpfg-2022-main", 1): (None, 215), ("bmt-2025-discrete-tb", 1): (None, None),
+    ("hmmt-nov-2014-nov-team", 9): (None, None), ("hmmt-2005-feb-guts", 17): (None, 707), ("hmmt-2002-feb-alg", 8): (None, 640),
+    ("hmmt-2011-feb-guts", 12): (None, 706), ("hmmt-nov-2025-nov-gen", 3): (None, None), ("hmmt-nov-2025-nov-team", 8): (None, None),
+    ("pumac-2019-team_round", 3): (None, 508), ("hmmt-2000-feb-calc", 7): (None, 434), ("hmmt-2000-feb-calc", 8): (435, None),
+    ("hk-prelim-2003-prelim", 1): (24, None), ("hk-prelim-2009-prelim", 1): (54, 125), ("hk-prelim-2007-prelim", 11): (None, 246), ("hk-prelim-2005-prelim", 18): (None, 490),
+    ("hk-prelim-2005-prelim", 19): (495, None), ("hk-prelim-2004-prelim", 10): (None, 330), ("hk-prelim-2004-prelim", 11): (333, None),
+}
+# Problems that end on the page they start on (what follows is another set, or a second copy); None = the whole paper
+ONE_PAGE = {("smt-2023-guts", None), ("hmmt-2019-feb-guts", 32)}
 # Figures set beside two problems at once: crop rectangles by hand (page 0, in 1/100 inch), text first, then its figure.
 MANUAL: dict[tuple[str, int], list[tuple[float, float, float, float]]] = {
     ("hmmt-nov-2026-nov-gen", 4): [(108, 404, 540, 458), (574, 416, 742, 546)],
@@ -399,6 +460,8 @@ MANUAL: dict[tuple[str, int], list[tuple[float, float, float, float]]] = {
     ("hmmt-nov-2026-nov-thm", 2): [(112, 212, 577, 312)],
     ("hmmt-nov-2024-nov-thm", 9): [(112, 857, 616, 891)],
     ("hmmt-nov-2024-nov-thm", 10): [(106, 901, 616, 985), (624, 874, 754, 986)],
+    ("hmmt-2006-feb-team1", 4): [(0, 40, 680, 575, 758), (1, 40, 71, 575, 100)],
+    ("cmimc-2019-geo", 1): [(1, 40, 117, 470, 160), (1, 473, 100, 580, 200)],     # (page, then points)
 }
 # section headings that sit at the number margin of a scanned paper (index among the detected starts)
 SCAN_HEADINGS = {"hk-prelim-2007-prelim": {0, 1, 22, 23}}
@@ -683,11 +746,52 @@ def continuation_ok(lines: list[Line], junk: set[int], start: Line) -> bool:
 def crop_manual(doc, boxes) -> list[Image.Image]:
     out = []
     for b in boxes:
-        pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), clip=pymupdf.Rect(*[v * 0.72 for v in b]), colorspace=pymupdf.csGRAY)
+        page, rect = (b[0], b[1:]) if len(b) == 5 else (0, [v * 0.72 for v in b])
+        pix = doc[page].get_pixmap(matrix=pymupdf.Matrix(SCALE, SCALE), clip=pymupdf.Rect(*rect), colorspace=pymupdf.csGRAY)
         im = Image.frombytes("L", (pix.width, pix.height), pix.samples)
         ink = im.point(lambda v: 255 if v < 200 else 0).getbbox()
         out.append(im.crop(ink) if ink else im)
     return out
+
+
+def crop_edges(doc, part, edges) -> list[Image.Image]:
+    pno, _, top, bot = part
+    return crop_manual(doc, [(pno, 20, edges[0] or top, doc[pno].rect.width - 20, edges[1] or bot)])
+
+
+def split_sections(doc, pid: str, segs, doc_lines) -> dict[int, list[Image.Image]]:
+    """Cut the introductions in SECTIONS out of the problems before them; return {problem: images to show above it}."""
+    above: dict[int, list[Image.Image]] = {}
+    tops = {s["num"]: (s["parts"][0][0], s["parts"][0][2]) for s in segs}
+    last_num = max(tops)
+    after = (-1, 0.0)
+    for first, last, start in SECTIONS.get(pid, []):
+        head = next((L for ls in doc_lines for L in ls if (L.page, L.y0) > after and re.match(r"\s*" + start, L.text)
+                     and (first not in tops or (L.page, L.y0) < tops[first])), None)
+        if head is None:
+            print(f"  {pid}: no section starts with {start!r}")
+            continue
+        after = (head.page, head.y0)
+        cut = head.y0 - 3
+        for s in segs:                   # the problem before the introduction ends at it
+            if s["num"] < first:
+                s["parts"] = [(p, [L for L in ls if (p, L.yc) < (head.page, cut)], t, min(b, cut) if p == head.page else b)
+                              for p, ls, t, b in s["parts"] if p < head.page or (p == head.page and t < cut)]
+        if first > last_num:
+            continue
+        p1, y1 = tops[first]
+        text = [L for ls in doc_lines for L in ls if after < (L.page, L.y0) < (p1, y1 - 2) and L.yc < 0.93 * doc[L.page].rect.height]
+        if sum(len(L.text.strip()) for L in text) < 40 and len(head.text) < 60 and "." not in head.text:
+            continue                     # only a heading
+
+        def foot(p):                     # end of a page the introduction runs over: the last line that is no page number
+            return max([0.93 * doc[p].rect.height] + [L.y1 + 3 for L in doc_lines[p] if not re.fullmatch(r"(?:Page )?\d+(?: of \d+)?", L.text.strip())])
+
+        boxes = [(p, 20, cut if p == head.page else 30, doc[p].rect.width - 20, y1 if p == p1 else foot(p))
+                 for p in range(head.page, p1 + 1) if p < p1 or y1 > 80 or p == head.page]
+        for n in range(first, min(last, last_num) + 1):
+            above.setdefault(n, []).extend(crop_manual(doc, boxes))
+    return above
 
 
 def crop_parts(doc, parts, *, max_bottom=None) -> list[Image.Image]:
@@ -898,9 +1002,13 @@ def process_paper(paper: dict) -> dict:
     if image_mode:
         res["warnings"].append("image-only pdf")
     else:
-        segs, _ = segment(doc, pid=pid)
+        segs, doc_lines = segment(doc, pid=pid)
         if not segs:
             res["warnings"].append("no problems found")
+        for s in segs:
+            if (pid, None) in ONE_PAGE or (pid, s["num"]) in ONE_PAGE:
+                s["parts"] = s["parts"][:1]
+    above = split_sections(doc, pid, segs, doc_lines) if segs else {}
 
     answers: dict[int, dict] = {}
     sol_pages: dict[int, int] = {}
@@ -949,7 +1057,8 @@ def process_paper(paper: dict) -> dict:
         # scanned / printed-to-image PDF: cut problems from the pixels
         for s in image_segment(doc, 20 if paper["contest"] == "HK-Prelim" else None, skip_first=paper["contest"] == "HK-Prelim",
                                headings=SCAN_HEADINGS.get(pid)):
-            imgs = crop_ink_parts(doc, s["parts"])
+            edges = EDGES.get((pid, s["num"]))
+            imgs = crop_edges(doc, s["parts"][0], edges) if edges else crop_ink_parts(doc, s["parts"])
             if not imgs:
                 continue
             save_png(imgs, img_dir / f"{pid}-{s['num']}.png")
@@ -978,7 +1087,9 @@ def process_paper(paper: dict) -> dict:
             raw = re.sub(r"(?m)^[ \t]*" + pat + r"[.:]*[ \t]*|" + pat + r"[.:]*[ \t]*(?=\[)", " ", raw, count=1)
         text, pts = clean_problem_text(raw)
         manual = MANUAL.get((pid, s["num"]))
-        imgs = crop_manual(doc, manual) if manual else crop_parts(doc, s["parts"])
+        edges = EDGES.get((pid, s["num"]))
+        imgs = crop_manual(doc, manual) if manual else crop_edges(doc, s["parts"][0], edges) if edges else crop_parts(doc, s["parts"])
+        imgs = above.get(n, []) + crop_manual(doc, ABOVE.get((pid, n), [])) + imgs
         rel = None
         if imgs:
             out = img_dir / f"{pid}-{n}.png"

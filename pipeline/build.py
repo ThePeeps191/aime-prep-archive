@@ -461,6 +461,11 @@ def sanitize(recs: list[dict]) -> None:
         for k in ("plain", "answer"):
             if r.get(k):
                 r[k] = CTRL_RE.sub("", r[k])
+        drop = CORRECTIONS["drop"].get(r["id"])          # the typed copy is altered or belongs to another problem;
+        if drop:                                         # the official image stays ("all": its answer and solution go too)
+            r["plain"], r["latex"] = r.get("plain") or r["latex"], None
+            if drop == "all":
+                r["answer_latex"], r["solutions"] = None, []
         if r.get("latex"):
             t = CTRL_RE.sub("", fix_escapes(r["latex"]))
             for old, new in CORRECTIONS["text"].get(r["id"], []):
@@ -471,7 +476,12 @@ def sanitize(recs: list[dict]) -> None:
         if r.get("answer_latex"):
             r["answer_latex"] = CTRL_RE.sub("", fix_escapes(r["answer_latex"]))
         known = str(int(r["answer"])) if r["contest"] == "AIME" and re.fullmatch(r"\d+", str(r.get("answer") or "")) else None
-        r["solutions"] = [repair(CTRL_RE.sub("", fix_escapes(s)), known) for s in r.get("solutions") or []]
+        sols = [CTRL_RE.sub("", fix_escapes(s)) for s in r.get("solutions") or []]
+        for old, new in CORRECTIONS["solutions"].get(r["id"], []):
+            if not any(old in s for s in sols):
+                print("  solution correction no longer applies:", r["id"], old[:40])
+            sols = [s.replace(old, new) for s in sols]
+        r["solutions"] = [repair(s, known) for s in sols]
 
 
 REVIEW_FILE = Path(__file__).with_name("topic_review.json")

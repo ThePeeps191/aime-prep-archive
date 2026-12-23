@@ -28,8 +28,9 @@ def fix_escapes(t: str) -> str:
     for ch, letter in _CTRL_FIX.items():
         t = t.replace("\\" + ch, "\\" + letter)
         # bare control characters glued to a command name
-        t = re.sub(re.escape(ch) + r"(?=(rac|imes|heta|ext|an|frac|inom|eta|lpha|ec|ight|ho|au|riangle|oxed|ar|egin|f|dfrac)\b)", "\\\\" + letter, t)
+        t = re.sub(re.escape(ch) + r"(?=(rac|imes|heta|ext|an|frac|inom|eta|lpha|ec|ight|ho|au|riangle|oxed|ar|egin|f|dfrac)\b|imes\d|extbf\b)", "\\\\" + letter, t)
     t = re.sub(r"(?<!\\)\\\n(?=" + _NL_CMDS[3:-1] + r"\b)", r"\\n", t)
+    t = re.sub(r"\n(?=(?:mid|eq) |u[_(])", r"\\n", t)       # the whole backslash went: "3 \nmid x", "\nu_3(x)"
     return t
 
 

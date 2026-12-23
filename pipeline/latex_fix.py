@@ -128,7 +128,8 @@ def _mend_markup(t: str) -> str:
 
 def _tables(t: str) -> str:
     def conv(m):
-        body = m[2]
+        rows = m[2].split("\\hline")                # a row that lost its "\\\\" before the next line
+        body = "\\hline".join(r + " \\\\ " if k < len(rows) - 1 and r.strip() and not re.search(r"\\\\(?:\[[^\]]*\])?\s*$", r) else r for k, r in enumerate(rows))
         cells = []
         for row in re.split(r"(\\\\(?:\[[^\]]*\])?|\\hline)", body):
             if row is None or re.match(r"\\\\|\\hline", row):
