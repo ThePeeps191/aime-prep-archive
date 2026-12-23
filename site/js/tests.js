@@ -11,11 +11,23 @@
     return a && a.s && a.s !== 'v';
   }
 
-  T.create = function ({ kind, title, ids, minutes, aimeFormat, meta }) {
+  // The AIME format from 2027 on: two locked parts with a break between them. Part 1 is the odd-numbered
+  // problems (8), Part 2 the even-numbered (7), each with half the time. t.parts[i] = { k: indexes into
+  // t.ids, minutes, started, ended }; t.part is the current part, and a part without `started` has not begun
+  // (the break). Tests without t.parts are one sitting.
+  function makeParts(n, minutes) {
+    const all = Array.from({ length: n }, (_, i) => i);
+    return [0, 1].map((r) => ({ k: all.filter((i) => i % 2 === r), minutes: minutes / 2, started: r ? null : Date.now(), ended: null }));
+  }
+  const partOf = (t) => (t.parts ? t.parts[t.part] : null);
+  const PART_NAMES = ['odd-numbered problems', 'even-numbered problems'];
+
+  T.create = function ({ kind, title, ids, minutes, aimeFormat, meta, twoParts }) {
     const t = {
       id: 't' + Date.now().toString(36), kind, title, ids, minutes: minutes || 0, aimeFormat: !!aimeFormat,
       created: Date.now(), started: Date.now(), finished: null, answers: {}, flags: {}, results: {}, self: {}, meta: meta || {},
     };
+    if (twoParts) { t.parts = makeParts(ids.length, t.minutes); t.part = 0; }
     App.state.tests.unshift(t);
     App.state.tests = App.state.tests.slice(0, 200);
     App.save();
@@ -26,12 +38,17 @@
   // ---------------------------------------------------------------- mock builder
   T.mockView = function (el) {
     const s = App.state.settings.mock || { src: 'aime', curve: 0, y0: 1983, y1: 2026, fresh: true, balance: true, minutes: 180 };
+    if (!s.format) s.format = 'two';
     const aimeYears = App.CONTESTS.AIME ? App.CONTESTS.AIME.years : [1983, 2026];
     el.innerHTML = `
-      <div class="page-head"><div><h1>Mock AIME</h1><p>15 problems with integer answers 000–999, rising in difficulty like a real AIME, under a 3-hour clock.</p></div>
+      <div class="page-head"><div><h1>Mock AIME</h1><p>15 problems with integer answers 000–999, rising in difficulty like a real AIME. Sit it in two parts, as the AIME is from 2027, or in one 3-hour block.</p></div>
         <a class="btn" href="#/papers/AIME">Or sit a real past AIME →</a></div>
       <div class="grid grid-2">
         <div class="card builder">
+          <div class="field"><span>Format</span>
+            <div class="seg" id="format"><button data-v="two">Two parts (new)</button><button data-v="one">One sitting (classic)</button></div>
+            <span class="hint" id="formatInfo" style="text-transform:none;letter-spacing:0;font-weight:400"></span>
+          </div>
           <div class="field"><span>Problem source</span>
             <div class="seg" id="src">
               <button data-v="aime">Real AIME problems</button><button data-v="other">Other contests</button><button data-v="all">Everything</button>
@@ -64,18 +81,22 @@
         b.classList.toggle('on', String(b.dataset.v) === String(val));
         b.addEventListener('click', () => {
           $$('#' + id + ' button', el).forEach((x) => x.classList.toggle('on', x === b));
-          s[id === 'mins' ? 'minutes' : id] = id === 'src' ? b.dataset.v : +b.dataset.v;
+          s[id === 'mins' ? 'minutes' : id] = id === 'src' || id === 'format' ? b.dataset.v : +b.dataset.v;
           sync();
         });
       });
     };
     const sync = () => {
+      const two = s.format === 'two';
+      $('#formatInfo', el).textContent = two ? 'Part 1 is the 8 odd-numbered problems, Part 2 the 7 even-numbered ones. After Part 1 there is a break, and you can\'t go back to it.' : 'All 15 problems at once.';
+      const names = two ? { 180: '90 min per part', 90: '45 min per part' } : { 180: '3 hours', 90: '90 min' };
+      $$('#mins button', el).forEach((b) => { b.textContent = names[b.dataset.v] || 'Untimed'; });
       $('#yearsBox', el).classList.toggle('hide', s.src === 'other');
       const pool = mockPool(readOpts());
       $('#poolInfo', el).textContent = pool.length.toLocaleString() + ' eligible problems';
     };
-    const readOpts = () => ({ src: s.src, curve: +s.curve, y0: +$('#y0', el).value, y1: +$('#y1', el).value, fresh: $('#fresh', el).checked, balance: $('#balance', el).checked, minutes: s.minutes });
-    segInit('src', s.src); segInit('curve', s.curve); segInit('mins', s.minutes);
+    const readOpts = () => ({ format: s.format, src: s.src, curve: +s.curve, y0: +$('#y0', el).value, y1: +$('#y1', el).value, fresh: $('#fresh', el).checked, balance: $('#balance', el).checked, minutes: s.minutes });
+    segInit('format', s.format); segInit('src', s.src); segInit('curve', s.curve); segInit('mins', s.minutes);
     ['#y0', '#y1', '#fresh', '#balance'].forEach((q) => $(q, el).addEventListener('change', sync));
     sync();
     $('#go', el).addEventListener('click', () => {
@@ -83,7 +104,7 @@
       App.state.settings.mock = o;
       const ids = buildMock(o);
       if (!ids) return;
-      T.create({ kind: 'mock', title: 'Mock AIME (' + ({ aime: 'AIME', other: 'other contests', all: 'mixed' })[o.src] + (o.curve ? ', ' + (o.curve > 0 ? '+' : '') + o.curve : '') + ')', ids, minutes: o.minutes, aimeFormat: true, meta: o });
+      T.create({ kind: 'mock', title: 'Mock AIME (' + ({ aime: 'AIME', other: 'other contests', all: 'mixed' })[o.src] + (o.curve ? ', ' + (o.curve > 0 ? '+' : '') + o.curve : '') + ')', ids, minutes: o.minutes, aimeFormat: true, meta: o, twoParts: o.format === 'two' });
     });
   };
   function mockPool(o) {
@@ -149,27 +170,34 @@
     const t = T.get(id);
     if (!t) { el.innerHTML = '<div class="card empty">Test not found.</div>'; return; }
     if (t.finished) return results(el, t);
-    let k = Math.min(t.ids.length - 1, Math.max(0, +(sub || t.cur || 0)));
+    const part = partOf(t);
+    if (part && !part.started) return breakView(el, t);
+    const order = part ? part.k : t.ids.map((_, i) => i);      // the problems open now, as indexes into t.ids
+    const left = () => order.filter((i) => !(t.answers[t.ids[i]] || '').trim()).length;
+    let k = +(sub || t.cur || 0);
+    if (!order.includes(k)) k = order[0];
+    const step = (d) => { const to = order[order.indexOf(k) + d]; if (to != null) { k = to; render(); } };
     const isMock = t.kind !== 'paper';
     const render = () => {
       t.cur = k;
       App.save();
       const p = App.byId.get(t.ids[k]);
-      const unanswered = t.ids.filter((x) => !(t.answers[x] || '').trim()).length;
+      const at = order.indexOf(k);
       el.innerHTML = `
         <div class="test-layout">
           <aside class="card test-nav">
             <div class="hint">${esc(t.title)}</div>
+            ${part ? '<div class="test-part"><b>Part ' + (t.part + 1) + ' of 2</b> ' + PART_NAMES[t.part] + '</div>' : ''}
             <div class="clock" id="clock">--:--</div>
             <div class="hint" id="clockLbl">${t.minutes ? 'remaining' : 'elapsed'}</div>
-            <div class="test-grid" style="margin-top:12px">${t.ids.map((x, i) => '<button data-k="' + i + '" class="' + ((t.answers[x] || '').trim() ? 'answered' : '') + (i === k ? ' cur' : '') + '" title="' + (t.flags[x] ? 'flagged' : '') + '">' + (i + 1) + (t.flags[x] ? '⚑' : '') + '</button>').join('')}</div>
-            <button class="btn primary" id="submit" style="width:100%;margin-top:14px">Submit test</button>
+            <div class="test-grid" style="margin-top:12px">${order.map((i) => { const x = t.ids[i]; return '<button data-k="' + i + '" class="' + ((t.answers[x] || '').trim() ? 'answered' : '') + (i === k ? ' cur' : '') + '" title="' + (t.flags[x] ? 'flagged' : '') + '">' + (i + 1) + (t.flags[x] ? '⚑' : '') + '</button>'; }).join('')}</div>
+            <button class="btn primary" id="submit" style="width:100%;margin-top:14px">${part && !t.part ? 'End Part 1' : 'Submit test'}</button>
             <div id="confirm"></div>
-            <p class="hint" style="margin-top:10px">${unanswered} unanswered. Leaving the page is fine: the clock keeps running and your answers are saved.</p>
+            <p class="hint" style="margin-top:10px"><span id="unanswered">${left()}</span> unanswered. Leaving the page is fine: the clock keeps running and your answers are saved.</p>
           </aside>
           <section>
             <div class="card">
-              <div class="row"><h2 style="margin:0">Problem ${k + 1} <span class="muted" style="font-weight:500;font-size:14px">of ${t.ids.length}</span></h2>
+              <div class="row"><h2 style="margin:0">Problem ${k + 1} <span class="muted" style="font-weight:500;font-size:14px">${part ? (at + 1) + ' of ' + order.length + ' in Part ' + (t.part + 1) : 'of ' + t.ids.length}</span></h2>
                 <span class="spacer"></span>${isMock ? '' : App.diffBadge(p.d)}<button class="btn sm ghost" id="flag">${t.flags[p.i] ? '⚑ Flagged' : '⚐ Flag'}</button></div>
               ${isMock ? '' : '<div class="hint" style="margin:4px 0 0">' + esc(App.title(p)) + '</div>'}
               <div style="margin-top:14px" id="stmt">${App.statementHTML(p, p.x && !p.m ? 'text' : 'orig')}</div>
@@ -180,8 +208,8 @@
                 <span class="hint">${t.aimeFormat ? 'Integer 0–999. Saved automatically.' : 'Saved automatically.'} Press Enter for the next problem.</span>
               </div>
               <div class="row" style="margin-top:14px">
-                <button class="btn" id="prev" ${k === 0 ? 'disabled' : ''}>← Previous</button><span class="spacer"></span>
-                <button class="btn primary" id="next" ${k === t.ids.length - 1 ? 'disabled' : ''}>Next →</button>
+                <button class="btn" id="prev" ${at === 0 ? 'disabled' : ''}>← Previous</button><span class="spacer"></span>
+                <button class="btn primary" id="next" ${at === order.length - 1 ? 'disabled' : ''}>Next →</button>
               </div>
             </div>
           </section>
@@ -195,16 +223,17 @@
         App.save();
         const b = $('[data-k="' + k + '"]', el);
         if (b) b.classList.toggle('answered', !!inp.value.trim());
+        $('#unanswered', el).textContent = left();
       });
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && k < t.ids.length - 1) { k++; render(); } });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') step(1); });
       $$('[data-k]', el).forEach((b) => b.addEventListener('click', () => { k = +b.dataset.k; render(); }));
-      $('#prev', el).addEventListener('click', () => { if (k > 0) { k--; render(); } });
-      $('#next', el).addEventListener('click', () => { if (k < t.ids.length - 1) { k++; render(); } });
+      $('#prev', el).addEventListener('click', () => step(-1));
+      $('#next', el).addEventListener('click', () => step(1));
       $('#flag', el).addEventListener('click', () => { t.flags[p.i] = t.flags[p.i] ? 0 : 1; App.save(); render(); });
       $('#submit', el).addEventListener('click', () => {
-        const left = t.ids.filter((x) => !(t.answers[x] || '').trim()).length;
-        $('#confirm', el).innerHTML = '<div class="confirm-bar">' + (left ? left + ' unanswered. ' : '') + 'Submit now?<button class="btn sm primary" id="yes">Submit</button><button class="btn sm" id="no">Keep working</button></div>';
-        $('#yes', el).onclick = () => finish(t, el);
+        const first = part && !t.part, n = left();
+        $('#confirm', el).innerHTML = '<div class="confirm-bar">' + (n ? n + ' unanswered. ' : '') + (first ? 'You can\'t come back to Part 1. End it?' : 'Submit now?') + '<button class="btn sm primary" id="yes">' + (first ? 'End Part 1' : 'Submit') + '</button><button class="btn sm" id="no">Keep working</button></div>';
+        $('#yes', el).onclick = () => done(t, el);
         $('#no', el).onclick = () => { $('#confirm', el).innerHTML = ''; };
       });
       updateClock(t, el);
@@ -212,16 +241,54 @@
     render();
     tick = setInterval(() => {
       if (!document.body.contains(el) || !$('#clock', el)) { clearInterval(tick); return; }
-      if (updateClock(t, el)) { clearInterval(tick); finish(t, el); App.toast('Time is up. Test submitted.'); }
+      if (updateClock(t, el)) { clearInterval(tick); App.toast(part && !t.part ? 'Time is up. Part 1 is closed.' : 'Time is up. Test submitted.'); done(t, el); }
     }, 500);
     App.keys = null;
   };
+  // the current part (or the whole test) is over: go on to the break, or finish
+  function done(t, el) {
+    const part = partOf(t);
+    if (part) {
+      part.ended = Date.now();
+      if (part.minutes) part.ended = Math.min(part.ended, part.started + part.minutes * 60e3);   // time ran out while away
+      if (t.part < t.parts.length - 1) {
+        clearInterval(tick);
+        t.part++;
+        delete t.cur;
+        App.save();
+        if (App.current !== '/test/' + t.id) App.navigate('/test/' + t.id); else T.view(el, t.id);
+        window.scrollTo(0, 0);
+        return;
+      }
+    }
+    finish(t, el);
+  }
+  // between the parts: Part 1 is closed and its answers are not graded yet; the next clock starts on request
+  function breakView(el, t) {
+    const next = partOf(t), before = t.parts[t.part - 1];
+    const given = before.k.filter((i) => (t.answers[t.ids[i]] || '').trim()).length;
+    el.innerHTML = '<div class="card test-break"><div class="hint">' + esc(t.title) + '</div><h1>Break</h1>' +
+      '<p>Part ' + t.part + ' is closed: ' + given + ' of ' + before.k.length + ' answered in ' + App.fmtTime((before.ended - before.started) / 1000) + '. You will see how you did after Part 2.</p>' +
+      '<div class="clock" id="breakClock">0:00</div><div class="hint">since Part ' + t.part + ' ended</div>' +
+      '<p style="margin-top:16px">Part ' + (t.part + 1) + ': ' + next.k.length + ' ' + PART_NAMES[t.part] + (next.minutes ? ', ' + next.minutes + ' minutes' : ', untimed') + '. The clock starts when you press the button.</p>' +
+      '<button class="btn primary lg" id="startPart">Start Part ' + (t.part + 1) + '</button></div>';
+    const show = () => {
+      const c = $('#breakClock', el);
+      if (!c || !document.body.contains(c)) { clearInterval(tick); return; }
+      c.textContent = App.fmtTime((Date.now() - before.ended) / 1000);
+    };
+    show();
+    tick = setInterval(show, 500);
+    App.keys = null;
+    $('#startPart', el).addEventListener('click', () => { next.started = Date.now(); App.save(); T.view(el, t.id); window.scrollTo(0, 0); });
+  }
   function updateClock(t, el) {
     const c = $('#clock', el);
     if (!c) return false;
-    const el_s = (Date.now() - t.started) / 1000;
-    if (t.minutes) {
-      const left = t.minutes * 60 - el_s;
+    const { started, minutes } = partOf(t) || t;
+    const el_s = (Date.now() - started) / 1000;
+    if (minutes) {
+      const left = minutes * 60 - el_s;
       c.textContent = App.fmtTime(left);
       c.classList.toggle('low', left < 300);
       return left <= 0;
@@ -233,6 +300,7 @@
     clearInterval(tick);
     t.finished = Date.now();
     t.elapsed = Math.round((t.finished - t.started) / 1000);
+    if (t.parts) t.elapsed = Math.round(t.parts.reduce((s, p) => s + (p.ended - p.started), 0) / 1000);   // without the break
     if (t.minutes) t.elapsed = Math.min(t.elapsed, t.minutes * 60);
     t.ids.forEach((id) => {
       const p = App.byId.get(id);
@@ -268,6 +336,8 @@
       byTopic[p.t][1]++;
       if (r === 'c') byTopic[p.t][0]++;
     });
+    const partRows = (t.parts || []).map((p, i) => '<span><b>Part ' + (i + 1) + '</b> <span class="muted">' + PART_NAMES[i] + '</span> <b>' +
+      p.k.filter((q) => (t.self[t.ids[q]] || t.results[t.ids[q]]) === 'c').length + '/' + p.k.length + '</b> <span class="muted">in ' + App.fmtTime((p.ended - p.started) / 1000) + '</span></span>').join('');
     App.setListContext(t.ids, t.title + ' review', '#/test/' + t.id);
     el.innerHTML = `
       <div class="page-head"><div><div class="crumbs"><a href="#/progress">Progress</a> › Test results</div><h1>${esc(t.title)}</h1>
@@ -279,6 +349,7 @@
         <div class="kpi"><div class="v">${sc.blank}</div><div class="k">${t.kind === 'practice' ? 'Skipped' : 'Blank'}</div></div>
         <div class="kpi"><div class="v">${sc.unsure}</div><div class="k">Need your check</div></div>
       </div>
+      ${partRows ? '<div class="card" style="margin-top:16px"><div class="row" style="gap:8px 28px" id="partRows">' + partRows + '</div></div>' : ''}
       <div class="card" style="margin-top:16px"><div class="row">${Object.keys(byTopic).map((k) => App.topicChip(k) + ' <b>' + byTopic[k][0] + '/' + byTopic[k][1] + '</b>').join(' &nbsp; ')}</div></div>
       <div class="card" style="margin-top:16px;overflow-x:auto">
         <table class="tbl"><thead><tr><th class="num">#</th><th>Problem</th><th>Topic</th><th>Difficulty</th><th>Your answer</th><th>Official</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>

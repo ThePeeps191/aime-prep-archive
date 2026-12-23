@@ -238,7 +238,8 @@
     t = t.replace(/\u0000ASY\u0000/g, () => (left.length ? fig(left.shift()) : (figs && figs.length ? '' : note)));
     return t + left.map(fig).join('');
   };
-  App.renderMath = function (el) {
+  // macros: extra LaTeX commands for this text (the book has its own shorthands)
+  App.renderMath = function (el, macros) {
     if (!el || !window.renderMathInElement) return;
     try {
       window.renderMathInElement(el, {
@@ -253,6 +254,7 @@
           { left: '$', right: '$', display: false },
         ],
         throwOnError: false,
+        macros: Object.assign({}, macros),
         strict: 'ignore',
         ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'input'],
       });
@@ -540,6 +542,7 @@
     if (App.HOSTED) return '<img class="' + cls + '" data-pimg="' + App.esc(path) + '" alt="' + App.esc(alt || '') + '">';
     return '<img class="' + cls + '" loading="lazy" src="' + App.esc(path) + '" alt="' + App.esc(alt || '') + '">';
   };
+  App.addImagePack = (map) => Object.keys(map).forEach((path) => imgPack.set(path, map[path]));
   const packLoads = {};
   function loadPack(k) {
     if (!packLoads[k]) {
@@ -559,7 +562,7 @@
       img.classList.add('img-loading');
       loadPack(k).then((pack) => {
         img.classList.remove('img-loading');
-        if (pack[path]) img.src = 'data:image/' + (/\.jpe?g$/i.test(path) ? 'jpeg' : 'png') + ';base64,' + pack[path];
+        if (pack[path]) img.src = 'data:image/' + (/\.svg$/i.test(path) ? 'svg+xml' : /\.jpe?g$/i.test(path) ? 'jpeg' : 'png') + ';base64,' + pack[path];
         else img.alt = 'Image unavailable';
       });
     });

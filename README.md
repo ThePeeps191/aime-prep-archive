@@ -45,7 +45,14 @@ tagged as proofs. Problems that a contest reused across rounds
   and drill results saved earlier still open from Progress. Code: `site/js/practice.js`.
 - **Mock AIME**: 15 problems with integer answers 0–999 that follow the real AIME difficulty curve. Choose
   real AIME problems, other contests, or both. Options: easier/harder, balanced topics, unseen problems
-  only, and a 3-hour timer that auto-submits.
+  only, and a timer that auto-submits. It runs in the two-part format the AIME has from 2027 (Part 1: the 8 odd-numbered
+  problems, a break, then Part 2: the 7 even-numbered ones, 90 minutes each, and no way back to Part 1) or as the
+  classic 3-hour sitting. A real past AIME can be taken either way from its paper page. Code: `site/js/tests.js`.
+- **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
+  readable on the site, with the site's own problem cards in place of the printed statements. Each AIME problem page
+  gets the book's hints (one at a time) and its solution; opening the solution counts as a reveal, a hint does not.
+  Item numbers match the PDF, which is at `site/book/three-digits.pdf`. The book words 2026 AIME II #1 and #10
+  differently (answers 196 and 340); the site uses its own versions (178 and 850), see `CORRECTIONS` in `build_book.py`. Code: `site/js/book.js`.
 - **Handouts** *(currently switched off: set `App.HANDOUTS = true` in `site/js/core.js` to bring them back,
   then rebuild the hosted copy)*: one per sub-topic (37). Each has key facts, techniques, common traps, two worked
   examples with hidden solutions, and 12 practice problems from the archive in three tiers (warm-up,
@@ -128,9 +135,9 @@ with no sign-in and browser-only progress.
 
 A hosted copy runs at https://claude.ai/artifact/W5zjRfzyqArivRHREZqEM8. It is private to its owner
 until shared from its Share menu. `python pipeline/build_hosted.py <out-dir>` packages `site/` for it:
-one page with the CSS, KaTeX and app code inline, plus `data/problems.json`, `data/sol/*.json` and 31
-image packs (`data/img/pN.json`, base64 PNGs), about 116 MB. A single publish is capped at 64 MB, so
-republishing takes two calls.
+one page with the CSS, KaTeX and app code inline, plus `data/problems.json`, `data/sol/*.json`, `data/book/*.json` and 34
+image packs (`data/img/pN.json`, base64 images), about 128 MB. A single publish is capped at 64 MB, so
+republishing takes several calls.
 
 Differences from the local copy:
 - Links point to the official online PDFs, since the local PDF copies aren't uploaded.
@@ -150,12 +157,17 @@ python pipeline/run_all.py --no-fetch   # rebuild from data already downloaded
 | HuggingFace datasets | `fetch_datasets.py` | `data/raw/hf/` |
 | Crawl official archives | `catalog.py` | `data/work/catalog.json` |
 | Download PDFs | `fetch_pdfs.py` | `data/raw/pdf/<contest>/` |
+| Download the book's LaTeX source | `fetch_book.py` (`--update` for a newer version) | `data/raw/three_digits/v2/` |
 | Merge AIME sources | `ingest_datasets.py` | `data/work/aime.json` |
 | Split PDFs into problems | `extract_pdfs.py` | `site/img/**`, `data/work/pdf_problems.json` |
 | Draw 6 AIME figures the wiki has only as source | `draw_aime_figures.py` | `site/img/aime/` |
 | Coverage report | `qa.py` | console |
 | Classify, rate, write site data | `build.py` | `site/data/problems.js`, `site/data/sol/*.js` |
 | Handouts + practice sets | `build_handouts.py` | `site/data/handouts.js` |
+| Convert the book (figures need `pdflatex`) | `build_book.py` | `site/data/book/*.js`, `site/img/book/*.svg` |
+
+After `build_book.py`, run `node pipeline/check_book.mjs`. It parses every formula with the site's KaTeX and checks links,
+figures, headings, and the book's answers against the site's.
 
 **Sources.** AIME text, answers and solutions come from public HuggingFace mirrors of the AoPS Wiki
 (zuom/AIME-solutions, di-zhang-fdu/AIME_1983_2024, allenai/aime-2022-2025, MathArena/aime_2025–2026,

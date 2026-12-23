@@ -17,6 +17,8 @@
     // with handouts switched off, old handout links land on Topics
     [/^\/handouts$/, () => (App.HANDOUTS ? App.views.handouts(appEl) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics'],
     [/^\/handout\/([^?]+)$/, (m) => (App.HANDOUTS ? App.views.handout(appEl, decodeURIComponent(m[1])) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics'],
+    [/^\/book$/, () => App.views.book(appEl), 'book'],
+    [/^\/book\/(\d+)(?:\/([^/?]+))?$/, (m) => App.views.bookChapter(appEl, m[1], m[2]), 'book'],
     [/^\/papers(?:\/([^/?]+))?$/, (m) => App.views.papers(appEl, m[1]), 'papers'],
     [/^\/paper\/([^?]+)$/, (m) => App.views.paper(appEl, decodeURIComponent(m[1])), 'papers'],
     [/^\/practice(?:\?(.*))?$/, (m) => App.views.practice(appEl, m[1] || ''), 'practice'],
@@ -49,6 +51,7 @@
     if (head === 'browse' || head === 'practice') { memo[head] = qs || ''; saveMemo(); return head; }
     if (head === 'p' || head === 'paper' || head === 'test') return head + '-' + enc(parts[1] || '');
     if (head === 'handout') return 'handout-' + (parts[1] || '');
+    if (head === 'book') return parts.filter(Boolean).join('-');      // book, book-5, book-5-5.12
     if (head === 'papers') return parts[1] ? 'papers-' + parts[1] : 'papers';
     return head;
   }
@@ -60,6 +63,7 @@
     if ((m = h.match(/^paper-(.+)$/))) return '/paper/' + dec(m[1]);
     if ((m = h.match(/^test-(.+)$/))) return '/test/' + dec(m[1]);
     if ((m = h.match(/^handout-(.+)$/))) return '/handout/' + m[1];
+    if ((m = h.match(/^book-(\d+)(?:-(.+))?$/))) return '/book/' + m[1] + (m[2] ? '/' + m[2] : '');
     if ((m = h.match(/^papers-(.+)$/))) return '/papers/' + m[1];
     if (h === 'browse' || h === 'practice') return '/' + h + (memo[h] ? '?' + memo[h] : '');
     return '/' + h;
@@ -78,14 +82,15 @@
       if (!m) continue;
       const navKey = typeof nav === 'function' ? nav(m) : nav;
       document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
+      let stay = false;                               // a view returns true when it only moved within its page
       try {
-        fn(m);
+        stay = fn(m) === true;
       } catch (e) {
         console.error(e);
         appEl.innerHTML = '<div class="card empty">Something went wrong rendering this page.<br><code>' + App.esc(e.message) + '</code></div>';
       }
       const sameList = lastRendered && r.startsWith('/browse') && lastRendered.startsWith('/browse');
-      if (!sameList) window.scrollTo(0, 0);
+      if (!sameList && !stay) window.scrollTo(0, 0);
       lastRendered = r;
       document.getElementById('nav').classList.remove('open');
       return;
@@ -99,6 +104,11 @@
     const plain = toPlain(App.current);
     if (location.hash.slice(1) === plain) render();
     else location.hash = plain ? '#' + plain : '#';   // hashchange renders
+  };
+
+  // change the address of the page being left, so that Back returns to the right place in it
+  App.replaceRoute = function (route) {
+    try { history.replaceState(history.state, '', '#' + toPlain(route)); App.current = route; } catch (e) { /* not allowed here */ }
   };
 
   window.addEventListener('hashchange', () => {

@@ -51,6 +51,7 @@
           <div class="hero-actions">
             <a class="btn primary lg" href="#/mock">Start a mock AIME</a>
             <a class="btn lg" href="#/practice">Practice, problem after problem</a>
+            <a class="btn lg" href="#/book">Read the book</a>
             <button class="btn lg" id="levelBtn">Random problem at my level</button>
           </div>
           <div class="row" style="margin-top:14px">
@@ -291,6 +292,8 @@
             </div>
           </div>
 
+          ${p.c === 'AIME' ? '<div id="bookCard"></div>' : ''}
+
           <div class="card" style="margin-top:14px">
             <div class="row"><h3 style="margin:0">Solutions</h3><span class="spacer"></span>
               ${p.s ? '<button class="btn sm" id="solBtn">Show worked solution' + '</button>' : ''}</div>
@@ -404,6 +407,12 @@
     });
     let nt;
     $('#note', el).addEventListener('input', (e) => { clearTimeout(nt); nt = setTimeout(() => App.setNote(p.i, e.target.value), 400); });
+    // looking at a solution counts as a reveal, unless a result is already recorded
+    const gaveUp = () => {
+      const cur = App.att(p.i);
+      if (!cur || !cur.s || cur.s === 'v') { App.record(p.i, 'r'); refreshAtt(); }
+    };
+    if ($('#bookCard', el)) App.bookCard($('#bookCard', el), p, gaveUp);
     if (p.s) {
       $('#solBtn', el).addEventListener('click', async () => {
         const box = $('#sols', el);
@@ -414,8 +423,7 @@
         box.innerHTML = '<p class="hint">Source: ' + esc(s.src) + '</p>' + s.list.map((t, k) =>
           '<div class="solution">' + (s.list.length > 1 ? '<b style="font-family:var(--sans)">Solution ' + (k + 1) + '</b>\n' : '') + App.prepLatex(t, p.w) + '</div>').join('');
         App.renderMath(box);
-        const cur = App.att(p.i);
-        if (!cur || !cur.s || cur.s === 'v') { App.record(p.i, 'r'); refreshAtt(); }
+        gaveUp();
       });
     }
     // keyboard
@@ -568,13 +576,16 @@
       <div class="page-head"><div><h1>${esc(App.contestName(p0.c))} ${p0.y} · ${esc(p0.r)}</h1>
         <p>${list.length} problems · ${answered} with official answers · average difficulty ${avg.toFixed(1)}</p></div>
         <div class="row"><label class="field" style="width:120px"><span>Minutes</span><input type="number" id="mins" min="5" max="400" value="${sugMin}"></label>
-        <button class="btn primary lg" id="takeBtn" style="align-self:flex-end">Take as timed test</button></div></div>
+        <button class="btn${p0.c === 'AIME' ? '' : ' primary'} lg" id="takeBtn" style="align-self:flex-end">Take as timed test</button>
+        ${p0.c === 'AIME' && list.length === 15 ? '<button class="btn primary lg" id="takeTwo" style="align-self:flex-end" title="The AIME format from 2027: the 8 odd-numbered problems, a break, then the 7 even-numbered ones, each with half the time">Take in two parts (new format)</button>' : ''}</div></div>
       <div class="plist">${list.map((p) => card(p, true)).join('')}</div>`;
     App.renderMath($('.plist', el));
-    $('#takeBtn', el).addEventListener('click', () => {
+    const take = (twoParts) => {
       const mins = Math.max(5, +$('#mins', el).value || sugMin);
-      App.tests.create({ kind: 'paper', title: App.contestName(p0.c) + ' ' + p0.y + ' ' + p0.r, ids: list.map((p) => p.i), minutes: mins, aimeFormat: p0.c === 'AIME' });
-    });
+      App.tests.create({ kind: 'paper', title: App.contestName(p0.c) + ' ' + p0.y + ' ' + p0.r, ids: list.map((p) => p.i), minutes: mins, aimeFormat: p0.c === 'AIME', twoParts });
+    };
+    $('#takeBtn', el).addEventListener('click', () => take(false));
+    if ($('#takeTwo', el)) $('#takeTwo', el).addEventListener('click', () => take(true));
   };
 
   // ================================================================ ABOUT
@@ -593,6 +604,7 @@
         <li><b>AIME (1983–2026)</b>: statements, answers and community solutions from public mirrors of the AoPS Wiki (HuggingFace datasets), cross-checked between sources. Each problem links to its AoPS Wiki page, which also shows any diagram.</li>
         <li><b>HMMT, PUMaC, CMIMC, BMT, SMT, Math Prize for Girls</b>: the official problem and solution PDFs from each tournament's public archive. Each problem is cut out of the PDF as an image, so you see exactly what contestants saw. Answers are read from the official solutions. ${m.omni_matches.toLocaleString()} HMMT problems also come with clean LaTeX text and a worked solution from the Omni-MATH dataset.</li>
         <li><b>HK IMO Preliminary Selection Contest (2002–2025)</b>: papers and answer keys from a public archive of the official papers (bilingual).</li>
+        <li><b><a href="#/book">Three Digits</a></b>, second edition: the lessons, hints and book solutions for every AIME problem, converted from the book's LaTeX source. For 2026 AIME II #1 and #10 the book's PDF words the question differently; the text here follows this archive.</li>
         <li>Proof-based rounds (power rounds, HMIC, PUMaC individual finals, CMIMC TCS, the Math Prize Olympiad) and non-math events are excluded. Proof and estimation questions inside other rounds are tagged and hidden by default.</li>
       </ul>
       <h2>How topics are assigned</h2>

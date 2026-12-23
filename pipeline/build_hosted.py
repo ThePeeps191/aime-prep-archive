@@ -7,6 +7,7 @@ data: images, and a version may hold at most 511 files. So:
   data/problems.json  the problem database (local-PDF links removed, image pack index added)
   data/sol/<c>.json   worked solutions per contest
   data/handouts.json  the sub-topic handouts (only when App.HANDOUTS is true in site/js/core.js)
+  data/book/*.json    the book: index, chapters, solutions
   data/img/pN.json    problem/answer images as base64 PNG, ~2.5 MB of images per pack
 
 Usage: python pipeline/build_hosted.py <output dir>
@@ -71,6 +72,25 @@ def main(out: Path):
             packs[-1][rel] = base64.b64encode(raw).decode()
             size += len(raw)
         p["mp"] = len(packs) - 1
+    # the book: its data files as JSON, its figures in packs of their own
+    (out / "data/book").mkdir(parents=True, exist_ok=True)
+    figs: dict[str, int] = {}
+    packs.append({})
+    size = 0
+    for f in sorted((SITE / "img/book").glob("*.svg")):
+        if size > PACK_BYTES:
+            packs.append({})
+            size = 0
+        rel, raw = f"img/book/{f.name}", f.read_bytes()
+        packs[-1][rel] = base64.b64encode(raw).decode()
+        size += len(raw)
+        figs[rel] = len(packs) - 1
+    for f in sorted((SITE / "data/book").glob("*.js")):
+        part = load_js_json(f, "] = " if f.stem != "index" else "window.PREP_BOOK = ")
+        if f.stem == "index":
+            part["figs"] = figs
+        (out / f"data/book/{f.stem}.json").write_text(json.dumps(part, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
     for k, pack in enumerate(packs):
         (out / f"data/img/p{k}.json").write_text(json.dumps(pack, separators=(",", ":")), encoding="utf-8")
     (out / "data/problems.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -98,7 +118,7 @@ def main(out: Path):
     theme_boot = html[html.index("<script>"): html.index("</script>") + len("</script>")]
     desc = re.search(r'<meta name="description" content="([^"]+)">', html).group(1)
     app_css = (SITE / "css/app.css").read_text(encoding="utf-8")
-    scripts = ["core.js", "views.js", "tests.js", "practice.js", "progress.js", *(["handouts.js"] if with_handouts else []), "sync.js", "app.js"]
+    scripts = ["core.js", "views.js", "tests.js", "practice.js", "progress.js", *(["handouts.js"] if with_handouts else []), "book.js", "sync.js", "app.js"]
     page = "\n".join([
         "<title>AIME Prep Archive</title>",
         '<meta name="claude:viewport-fit-sides" content="cover">',
