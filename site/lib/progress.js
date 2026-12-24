@@ -2,18 +2,22 @@
 // Rules match the browser (App.mergeAttempt in js/core.js): per problem the newer copy wins (by its t
 // timestamp) except that a view never hides a solve or miss made elsewhere (see mergeAttempt), tests are a
 // union by id where a finished copy beats an unfinished one, and the activity calendar keeps the
-// higher count per day.
+// higher count per day. Deleted tests and cleared results are remembered with their time (deleted) and
+// applied to both copies before merging, so an old copy on another device can't bring them back.
 
 export const MAX_TESTS = 200;
+const MAX_DELETED = 5000;     // per kind; the newest are kept
 const HIST_MAX = 20;
 const HIST_CODES = ['c', 'w', 'r'];
 const RANK = { v: 0, r: 1, w: 2, c: 3 };
 
 export function emptyProgress() {
-  return { attempts: {}, tests: [], activity: {} };
+  return { attempts: {}, tests: [], activity: {}, deleted: { tests: {}, attempts: {} } };
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+const newest = (entries) => Object.fromEntries(entries.sort((x, y) => y[1] - x[1]).slice(0, MAX_DELETED));
 
 // keep only the synced fields and drop anything malformed
 export function clean(body) {
@@ -43,6 +47,13 @@ export function clean(body) {
   if (isObj(body.activity)) {
     for (const [day, n] of Object.entries(body.activity)) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(day) && +n > 0) out.activity[day] = Math.min(1e6, +n);
+    }
+  }
+  if (isObj(body.deleted)) {
+    for (const kind of ['tests', 'attempts']) {
+      if (!isObj(body.deleted[kind])) continue;
+      out.deleted[kind] = newest(Object.entries(body.deleted[kind]).filter(([id, time]) => id.length <= 120 && +time > 0)
+        .map(([id, time]) => [id, +time]));
     }
   }
   return out;
@@ -79,8 +90,50 @@ export function mergeAttempt(mine, v) {
   return out;
 }
 
-export function merge(base, incoming) {
-  const out = { attempts: { ...base.attempts }, tests: base.tests.slice(), activity: { ...base.activity } };
+// An attempt without the results logged up to `time`; its star, note and first-opened date stay
+// (same as App.scrubAttempt in js/core.js).
+export function scrubAttempt(a, time) {
+  if (!a || !time) return a;
+  const old = a.h || [];
+  const h = old.filter((e) => e[0] > time);
+  if (h.length ? h.length === old.length : (!a.s || a.s === 'v') && !a.n && !a.solvedAt && !old.length) return a;
+  const out = { ...a, s: 'v' };
+  delete out.h; delete out.n; delete out.solvedAt; delete out.lastTime;
+  if (h.length) {
+    const solve = h.find((e) => e[1] === 'c');
+    const n = h.filter((e) => e[1] !== 'r').length;
+    out.h = h;
+    out.s = solve ? 'c' : n ? 'w' : 'r';
+    if (n) out.n = n;
+    if (solve) out.solvedAt = solve[0];
+  }
+  return out;
+}
+
+function mergeDeleted(x, y) {
+  const out = {};
+  for (const kind of ['tests', 'attempts']) {
+    const all = { ...x[kind] };
+    for (const [id, time] of Object.entries(y[kind])) all[id] = Math.max(all[id] || 0, time);
+    out[kind] = newest(Object.entries(all));
+  }
+  return out;
+}
+
+function applyDeleted(p, deleted) {
+  const attempts = { ...p.attempts };
+  for (const [id, time] of Object.entries(deleted.attempts)) if (attempts[id]) attempts[id] = scrubAttempt(attempts[id], time);
+  return { attempts, tests: p.tests.filter((t) => !deleted.tests[t.id]), activity: { ...p.activity }, deleted };
+}
+
+// Progress -> Reset: the incoming copy replaces the stored one, but earlier deletions are still remembered
+export function replaceWith(base, incoming) {
+  return applyDeleted(incoming, mergeDeleted(base.deleted, incoming.deleted));
+}
+
+export function merge(base, other) {
+  const deleted = mergeDeleted(base.deleted, other.deleted);
+  const out = applyDeleted(base, deleted), incoming = applyDeleted(other, deleted);
   for (const [id, v] of Object.entries(incoming.attempts)) {
     out.attempts[id] = mergeAttempt(out.attempts[id], v);
   }

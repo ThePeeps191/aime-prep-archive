@@ -37,6 +37,7 @@ tagged as proofs. Problems that a contest reused across rounds
   solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper. A banner under
   the title shows your record with the problem: new, opened before, solved (when, and whether on the first try),
   got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 20 in `h`).
+  **Clear result** in the banner forgets them; the star and note stay.
 - **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
   range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty 0.25
   after a first-try solve and lowers it 0.25 after a miss. You can retry a wrong answer, give up, or skip. The live
@@ -61,7 +62,8 @@ tagged as proofs. Problems that a contest reused across rounds
   run `build_handouts.py`.
 - **Past papers**: every round in its original order, readable or sittable as a timed test.
 - **Progress**: solved counts by topic × difficulty, accuracy by topic, an activity calendar, test history,
-  a review queue of missed problems, and export/import.
+  a review queue of missed problems, and export/import. Each test or practice session has a **Delete** button; results
+  on its problems stay.
 - Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
 
 ## Difficulty scale (1–10)
@@ -117,7 +119,9 @@ activity calendar) in Redis. It needs an Upstash Redis database connected to the
 syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer copy of an attempt
 wins, except that merely opening a problem never hides a solve or miss recorded on another device, the more recent
 result decides solved / missed, and result histories are combined (`mergeAttempt` in `site/lib/progress.js`, mirrored by
-`App.mergeAttempt` in `site/js/core.js`). Tests are combined. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
+`App.mergeAttempt` in `site/js/core.js`). Tests are combined. Deleted tests and cleared results are remembered with their time in
+`deleted` and applied before merging (`App.mergeDeleted` in `core.js`, `applyDeleted` in `lib/progress.js`), so an old copy on another
+device can't bring them back. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
 each other's work. A tab that comes back into view picks up what other devices saved. Settings (theme, level) and an
 unfinished Practice session stay per browser. Progress → Reset clears the server copy too.
 

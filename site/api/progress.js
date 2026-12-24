@@ -5,7 +5,7 @@
 // Needs a signed-in session (lib/auth.js) plus the Redis REST credentials (KV_REST_API_URL / KV_REST_API_TOKEN, or
 // UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN). Concurrent saves are safe: see lib/store.js.
 import { sessionUser } from '../lib/auth.js';
-import { clean, merge, emptyProgress } from '../lib/progress.js';
+import { clean, merge, replaceWith, emptyProgress } from '../lib/progress.js';
 import { redisConfig, read, save } from '../lib/store.js';
 
 const MAX_BODY = 4 * 1024 * 1024;
@@ -51,7 +51,7 @@ export async function PUT(request) {
   const incoming = clean(body && body.progress);
   const replace = new URL(request.url).searchParams.get('replace') === '1';
   try {
-    const stored = await save(s.cfg, s.user, (raw) => (replace ? incoming : merge(parse(raw), incoming)));
+    const stored = await save(s.cfg, s.user, (raw) => (replace ? replaceWith : merge)(parse(raw), incoming));
     if (!stored) return json({ error: 'busy' }, 409);
     return json({ user: s.user, progress: stored });
   } catch (e) {

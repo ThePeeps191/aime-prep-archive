@@ -232,9 +232,10 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .feedback.no { background: var(--bad-soft); color: var(--bad); }
 .feedback.info { background: var(--surface-2); color: var(--fg-2); }
 /* your record with a problem (banner under the problem title) */
-.past { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-size: 14px; }
+.past { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-size: 14px; }
 .past-icon { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surface-2); color: var(--fg-2); }
-.past-main { min-width: 0; }
+.past-main { min-width: 0; flex: 1 1 170px; }
+.past-clear { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; font-size: 13px; }
 .past-meta { color: var(--fg-2); }
 .past-good { background: var(--good-soft); border-color: transparent; color: var(--good); }
 .past-good .past-icon { background: var(--good); color: var(--surface); }

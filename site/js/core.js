@@ -71,7 +71,7 @@
   // ------------------------------------------------------------ store
   const KEY = 'aimeprep.v1';
   function emptyState() {
-    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system' }, activity: {} };
+    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system' }, activity: {}, deleted: { tests: {}, attempts: {} } };
   }
   let state;
   try {
@@ -136,6 +136,60 @@
     if (mine.solvedAt || v.solvedAt) out.solvedAt = minPos(mine.solvedAt, v.solvedAt);
     if (mine.h || v.h) out.h = App.mergeHist(mine.h, v.h);
     return out;
+  };
+
+  // Deletions are remembered as state.deleted = { tests: {id: time}, attempts: {id: time} }, because every
+  // sync merges copies: without this, another device's old copy would bring a deleted test or a cleared
+  // result back. Same rules as the server (lib/progress.js).
+  App.deletions = function () {
+    const d = state.deleted && typeof state.deleted === 'object' ? state.deleted : (state.deleted = {});
+    if (!d.tests) d.tests = {};
+    if (!d.attempts) d.attempts = {};
+    return d;
+  };
+  // an attempt without the results logged up to `time`; its star, note and first-opened date stay
+  App.scrubAttempt = function (a, time) {
+    if (!a || !time) return a;
+    const old = Array.isArray(a.h) ? a.h : [];
+    const h = old.filter((e) => e[0] > time);
+    if (h.length ? h.length === old.length : (!a.s || a.s === 'v') && !a.n && !a.solvedAt && !old.length) return a;
+    const out = Object.assign({}, a, { s: 'v' });
+    delete out.h; delete out.n; delete out.solvedAt; delete out.lastTime;
+    if (h.length) {
+      const solve = h.find((e) => e[1] === 'c');
+      const n = h.filter((e) => e[1] !== 'r').length;
+      out.h = h;
+      out.s = solve ? 'c' : n ? 'w' : 'r';
+      if (n) out.n = n;
+      if (solve) out.solvedAt = solve[0];
+    }
+    return out;
+  };
+  // take in another copy's deletions and apply them all here; returns true if anything changed
+  App.mergeDeleted = function (other) {
+    const d = App.deletions();
+    let changed = false;
+    for (const kind of ['tests', 'attempts']) {
+      for (const [id, time] of Object.entries((other && other[kind]) || {})) {
+        if (!(d[kind][id] >= time)) { d[kind][id] = time; changed = true; }
+      }
+    }
+    if (state.tests.some((t) => d.tests[t.id])) { state.tests = state.tests.filter((t) => !d.tests[t.id]); changed = true; }
+    for (const [id, time] of Object.entries(d.attempts)) {
+      const a = App.scrubAttempt(state.attempts[id], time);
+      if (a !== state.attempts[id]) { state.attempts[id] = a; changed = true; }
+    }
+    return changed;
+  };
+  App.deleteTest = function (id) {
+    App.mergeDeleted({ tests: { [id]: Date.now() } });
+    App.save();
+  };
+  App.clearResult = function (id) {
+    const h = (state.attempts[id] && state.attempts[id].h) || [];
+    // a result logged by a device whose clock runs ahead must go too
+    App.mergeDeleted({ attempts: { [id]: Math.max(Date.now(), ...h.map((e) => e[0])) } });
+    App.save();
   };
 
   App.record = function (id, status, extra) {

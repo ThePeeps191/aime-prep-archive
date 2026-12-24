@@ -2,7 +2,7 @@
  *
  * localStorage stays the working copy (fast, offline). When the `db` capability is available,
  * progress is mirrored to documents under data/users/<viewer id>/, which only that viewer can read:
- *   meta            activity calendar
+ *   meta            activity calendar, and what was deleted (App.mergeDeleted)
  *   tests           the 60 most recent tests
  *   att-<C>-<dec>   attempts for contest C, years dec..dec+9 (keeps every document far below 256 KiB)
  * On load each document is read once and merged (App.mergeAttempt per problem, tests are unioned);
@@ -48,7 +48,7 @@
   }
   function build(name) {
     const st = App.state;
-    if (name === 'meta') return { activity: st.activity || {} };
+    if (name === 'meta') return { activity: st.activity || {}, deleted: App.deletions() };
     if (name === 'tests') return { tests: (st.tests || []).slice(0, 60) };
     const a = {};
     for (const [id, v] of Object.entries(st.attempts || {})) {
@@ -68,13 +68,16 @@
     const st = App.state;
     let changed = false;
     if (!body) return false;
+    const gone = App.deletions();
     if (name === 'meta') {
+      changed = App.mergeDeleted(body.deleted);
       for (const [k, v] of Object.entries(body.activity || {})) {
         if ((st.activity[k] || 0) < v) { st.activity[k] = v; changed = true; }
       }
     } else if (name === 'tests') {
       const have = new Map(st.tests.map((t) => [t.id, t]));
       for (const t of body.tests || []) {
+        if (gone.tests[t.id]) continue;
         const mine = have.get(t.id);
         if (!mine || (t.finished && !mine.finished)) {
           if (mine) st.tests.splice(st.tests.indexOf(mine), 1);
@@ -86,7 +89,7 @@
     } else {
       for (const [id, v] of Object.entries(body.a || {})) {
         const mine = st.attempts[id];
-        const m = App.mergeAttempt(mine, v);
+        const m = App.mergeAttempt(mine, App.scrubAttempt(v, gone.attempts[id]));
         if (!mine || JSON.stringify(m) !== JSON.stringify(mine)) {
           st.attempts[id] = m;
           changed = true;

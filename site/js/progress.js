@@ -111,7 +111,8 @@
     const testRows = App.state.tests.slice(0, 30).map((t) => {
       const sc = t.finished ? App.tests.scoreOf(t) : null;
       return '<tr><td>' + esc(new Date(t.created).toLocaleDateString()) + '</td><td><a href="#/test/' + t.id + '">' + esc(t.title) + '</a></td><td>' + esc(t.kind) +
-        '</td><td class="num">' + (sc ? sc.correct + ' / ' + t.ids.length : '<span class="muted">in progress</span>') + '</td><td class="num">' + (t.finished ? App.fmtTime(t.elapsed || 0) : '') + '</td></tr>';
+        '</td><td class="num">' + (sc ? sc.correct + ' / ' + t.ids.length : '<span class="muted">in progress</span>') + '</td><td class="num">' + (t.finished ? App.fmtTime(t.elapsed || 0) : '') +
+        '</td><td class="num"><button class="btn sm" data-del="' + esc(t.id) + '" aria-label="Delete ' + esc(t.title) + '">Delete</button></td></tr>';
     }).join('');
 
     const recentMissed = missed.sort((a, b) => b[1].t - a[1].t).slice(0, 12).map(([id]) => '<a class="chip" href="#/p/' + id + '">' + esc(App.shortTitle(App.byId.get(id))) + '</a>').join(' ');
@@ -133,12 +134,22 @@
           <h3 style="margin-top:18px">Activity</h3><div class="sub">Answers checked per day, last 26 weeks.</div>${cal}</div>
       </div>
       <div class="grid grid-2 section">
-        <div class="card"><h3>Tests</h3>${testRows ? '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Date</th><th>Test</th><th>Type</th><th class="num">Score</th><th class="num">Time</th></tr></thead><tbody>' + testRows + '</tbody></table></div>' : '<p class="hint">No tests yet. Try a <a href="#/mock">mock AIME</a>.</p>'}</div>
+        <div class="card"><h3>Tests</h3>${testRows ? '<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Date</th><th>Test</th><th>Type</th><th class="num">Score</th><th class="num">Time</th><th></th></tr></thead><tbody>' + testRows + '</tbody></table></div>' : '<p class="hint">No tests yet. Try a <a href="#/mock">mock AIME</a>.</p>'}</div>
         <div class="card"><h3>Review queue</h3>
           <div class="row" style="margin-bottom:10px"><a class="btn sm" href="#/browse?st=wrong">Missed / revealed (${missed.length})</a><a class="btn sm" href="#/browse?st=starred">Starred (${starred.length})</a></div>
           ${recentMissed ? '<div class="hint" style="margin-bottom:6px">Most recent misses</div><div class="row" style="gap:6px">' + recentMissed + '</div>' : '<p class="hint">Problems you miss or reveal show up here for another try.</p>'}
         </div>
       </div>`;
+
+    // delete one test or practice session (confirmed in its own row)
+    $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => {
+      const cell = b.parentNode;
+      cell.innerHTML = '<span class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px"><button class="btn sm bad">Delete for good</button><button class="btn sm">Cancel</button></span>';
+      const [yes, no] = $$('button', cell);
+      yes.onclick = () => { App.deleteTest(b.dataset.del); App.toast('Deleted. Results on its problems stay.'); App.views.progress(el); };
+      no.onclick = () => { cell.innerHTML = ''; cell.appendChild(b); b.focus(); };
+      no.focus();
+    }));
 
     $('#exportBtn', el).addEventListener('click', () => {
       const json = JSON.stringify(App.state);

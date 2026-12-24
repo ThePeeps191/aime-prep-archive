@@ -3,7 +3,8 @@
  * localStorage stays the working copy (fast, works offline). On load the server copy for the signed-in
  * user is merged in; afterwards the whole progress (attempts, tests, activity calendar) is sent a few
  * seconds after each change, and the server merges it with what it has (per problem see App.mergeAttempt in
- * core.js; tests are unioned), so two devices don't overwrite each other. Settings and an unfinished Practice session
+ * core.js; tests are unioned; deletions are remembered, see App.mergeDeleted), so two devices don't overwrite
+ * each other. Settings and an unfinished Practice session
  * stay per browser.
  * Inactive on the claude.ai copy (js/sync.js handles that), from file://, and where there is no API
  * (e.g. a plain local http server): it then leaves "Saved in this browser only".
@@ -50,22 +51,24 @@
       if (v.h && v.h.length) c.h = v.h;
       attempts[id] = c;
     }
-    return { attempts, tests: (st.tests || []).slice(0, 200), activity: st.activity || {} };
+    return { attempts, tests: (st.tests || []).slice(0, 200), activity: st.activity || {}, deleted: App.deletions() };
   }
 
   // same rules as the server (lib/progress.js); returns true if local progress changed
   function mergeIn(prog) {
     const st = App.state;
-    let changed = false;
     if (!prog) return false;
+    let changed = App.mergeDeleted(prog.deleted);
+    const gone = App.deletions();
     for (const [id, v] of Object.entries(prog.attempts || {})) {
       const mine = st.attempts[id];
-      const m = App.mergeAttempt(mine, v);
+      const m = App.mergeAttempt(mine, App.scrubAttempt(v, gone.attempts[id]));
       if (!mine || JSON.stringify(m) !== JSON.stringify(mine)) { st.attempts[id] = m; changed = true; }
     }
     const have = new Map(st.tests.map((t) => [t.id, t]));
     let testsChanged = false;
     for (const t of prog.tests || []) {
+      if (gone.tests[t.id]) continue;
       const mine = have.get(t.id);
       if (!mine || (t.finished && !mine.finished)) {
         if (mine) st.tests.splice(st.tests.indexOf(mine), 1);
@@ -177,7 +180,7 @@
   // local progress belongs to whoever signed in last on this browser; never mix two accounts
   const OWNER = 'aimeprep.syncUser';
   function clearLocalProgress() {
-    App.state.attempts = {}; App.state.tests = []; App.state.activity = {};
+    App.state.attempts = {}; App.state.tests = []; App.state.activity = {}; App.state.deleted = {};
     App.saveLocal();
     try { localStorage.removeItem('aimeprep.practice'); } catch (e) { /* ignore */ }
   }

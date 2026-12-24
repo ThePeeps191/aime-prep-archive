@@ -266,7 +266,7 @@
           <div class="problem-title"><h1>${esc(App.title(p))}</h1>${App.diffBadge(p.d, true)}<span class="muted" style="font-size:13px">${App.aimeEquiv(p.d)}</span></div>
           <div class="row" style="margin-bottom:14px">${App.topicChip(p.t)} ${tags} ${flags.join(' ')} <span class="spacer"></span>
             <button class="btn sm ghost" id="starBtn" title="Star (s)">${a.star ? '★ Starred' : '☆ Star'}</button></div>
-          <div id="past">${pastHTML(a, seenBefore)}</div>
+          <div id="past">${pastHTML(a, seenBefore, true)}</div>
           <div class="card">
             ${hasBoth ? '<div class="view-tabs"><button class="btn sm on" data-view="orig">Original</button><button class="btn sm" data-view="text">Text (LaTeX)</button></div>' : ''}
             <div id="stmt">${App.statementHTML(p, 'orig')}</div>
@@ -381,8 +381,25 @@
     };
     const refreshAtt = () => {
       $('#attInfo', el).textContent = attInfo(App.att(p.i));
-      $('#past', el).innerHTML = pastHTML(App.att(p.i), seenBefore);
+      $('#past', el).innerHTML = pastHTML(App.att(p.i), seenBefore, true);
     };
+    // "Clear result" in the banner: forget solved / missed / revealed for this problem, keep its star and note
+    $('#past', el).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-clear]');
+      if (!b) return;
+      const step = b.dataset.clear;
+      if (step === 'no') { refreshAtt(); return; }
+      if (step === 'ask') {
+        b.parentNode.innerHTML = '<span>Forget your results here?</span><button class="btn sm bad" data-clear="yes">Clear</button><button class="btn sm" data-clear="no">Cancel</button>';
+        $('#past [data-clear="no"]', el).focus();
+        return;
+      }
+      const note = $('#note', el).value;
+      if (note !== ((App.att(p.i) || {}).note || '')) App.setNote(p.i, note);   // typed a moment ago, not saved yet
+      App.clearResult(p.i);
+      App.toast('Result cleared');
+      V.problem(el, p.i);
+    });
     if (answerable) {
       $('#checkBtn', el).addEventListener('click', check);
       $('#ansIn', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
@@ -447,7 +464,7 @@
     return d.toLocaleDateString(undefined, o);
   }
   const plural = (k, word) => k + ' ' + word + (k === 1 ? '' : 's');
-  function pastHTML(a, seenBefore) {
+  function pastHTML(a, seenBefore, canClear) {
     const h = a && Array.isArray(a.h) ? a.h : [];
     const s = a && a.s;
     const count = (code, list) => (list || h).filter((e) => e[1] === code).length;
@@ -489,7 +506,8 @@
       shown.map((e) => '<span class="past-step ps-' + e[1] + '" title="' + label[e[1]] + ' · ' + esc(new Date(e[0]).toLocaleString()) + '">' +
         { c: '✓', w: '✗', r: '?' }[e[1]] + ' ' + esc(day(e[0])) + '</span>').join('') + '</div>' : '';
     return '<div class="past past-' + cls + '"><span class="past-icon" aria-hidden="true">' + icon + '</span>' +
-      '<div class="past-main"><div><b>' + head + '</b>' + (meta ? '<span class="past-meta"> · ' + esc(meta) + '</span>' : '') + '</div>' + steps + '</div></div>';
+      '<div class="past-main"><div><b>' + head + '</b>' + (meta ? '<span class="past-meta"> · ' + esc(meta) + '</span>' : '') + '</div>' + steps + '</div>' +
+      (canClear && s && s !== 'v' ? '<div class="past-clear"><button class="btn sm" data-clear="ask">Clear result</button></div>' : '') + '</div>';
   }
   V.pastHTML = pastHTML;
 
