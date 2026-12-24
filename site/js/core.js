@@ -96,21 +96,26 @@
   };
   App.att = (id) => state.attempts[id];
 
-  // Each attempt keeps a short log of results, h = [[time, 'c' | 'w' | 'r'], ...] oldest first, so a
-  // problem page can say "wrong twice, then solved". Views are not logged.
-  const HIST_MAX = 20;
+  // Each attempt keeps a log of results, h = [[time, 'c' | 'w' | 'r', answer?], ...] oldest first, for the
+  // History page and so a problem page can say "wrong twice, then solved". Views are not logged.
+  const HIST_MAX = 200;
   const RANK = { v: 0, r: 1, w: 2, c: 3 };
-  App.addHist = function (a, code) {
+  App.addHist = function (a, code, ans) {
     const h = Array.isArray(a.h) ? a.h : [];
     const last = h[h.length - 1];
     // revealing again soon after (answer button, then the worked solution) is the same give-up
     if (code === 'r' && last && last[1] === 'r' && Date.now() - last[0] < 3600e3) return;
-    h.push([Date.now(), code]);
+    ans = String(ans == null ? '' : ans).trim().slice(0, 80);
+    h.push(ans ? [Date.now(), code, ans] : [Date.now(), code]);
     a.h = h.slice(-HIST_MAX);
   };
   App.mergeHist = function (x, y) {
     const seen = new Map();
-    for (const e of [...(x || []), ...(y || [])]) if (Array.isArray(e)) seen.set(e[0] + e[1], e);
+    for (const e of [...(x || []), ...(y || [])]) {
+      if (!Array.isArray(e)) continue;
+      const same = seen.get(e[0] + e[1]);
+      if (!same || e.length > same.length) seen.set(e[0] + e[1], e);     // keep the copy that has the answer
+    }
     return [...seen.values()].sort((p, q) => p[0] - q[0]).slice(-HIST_MAX);
   };
   // Combine two copies of one attempt (this browser's and another device's). Same rules as the
@@ -192,15 +197,15 @@
     App.save();
   };
 
-  App.record = function (id, status, extra) {
-    // status: c = correct, w = wrong, r = revealed (gave up), v = viewed
+  App.record = function (id, status, extra, ans) {
+    // status: c = correct, w = wrong, r = revealed (gave up), v = viewed; ans: what was typed, for the History page
     const a = state.attempts[id] || { n: 0, first: Date.now() };
     if (status === 'c' || status === 'w') {
       a.n = (a.n || 0) + 1;
       if (a.s !== 'c' || status === 'c') a.s = status;
       if (status === 'c' && !a.solvedAt) a.solvedAt = Date.now();
       state.activity[App.today()] = (state.activity[App.today()] || 0) + 1;
-      App.addHist(a, status);
+      App.addHist(a, status, ans);
     } else if (!a.s || RANK[status] > RANK[a.s]) {
       a.s = status;
     }

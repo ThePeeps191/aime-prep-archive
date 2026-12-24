@@ -340,7 +340,7 @@
       cur.ans = v.trim();
       const res = App.checkAnswer(p, v);
       if (res.verdict === 'correct') {
-        App.record(p.i, 'c', { lastTime: Math.round((Date.now() - cur.start) / 1000) });
+        App.record(p.i, 'c', { lastTime: Math.round((Date.now() - cur.start) / 1000) }, v);
         resolve(cur.tries ? 'c2' : 'c');
         confetti();
         fb.innerHTML = '<div class="feedback ok"><b>Correct!</b> ' + (cur.tries ? 'Got it on try ' + (cur.tries + 1) + '.' : 'First try.') + ' ' + App.fmtTime((cur.end - cur.start) / 1000) + '.</div>';
@@ -349,7 +349,7 @@
       } else if (res.verdict === 'wrong') {
         cur.tries++;
         store(S);
-        App.record(p.i, 'w');
+        App.record(p.i, 'w', null, v);
         fb.innerHTML = '<div class="feedback no"><b>Not quite.</b> Try again, give up to see the answer, or skip.' + (cur.tries > 1 ? ' (' + cur.tries + ' wrong tries)' : '') + '</div>';
         inp.select();
       } else {
@@ -359,7 +359,7 @@
           '<button class="btn sm good" id="selfC">I was right</button> <button class="btn sm bad" id="selfW">I was wrong</button></div>';
         showAnswer();
         $('#selfC', el).addEventListener('click', () => {
-          App.record(p.i, 'c');
+          App.record(p.i, 'c', null, v);
           cur.pending = false;
           resolve(cur.tries ? 'c2' : 'c');
           confetti();
@@ -367,7 +367,7 @@
           lockInputs();
         });
         $('#selfW', el).addEventListener('click', () => {
-          App.record(p.i, 'w');
+          App.record(p.i, 'w', null, v);
           cur.pending = false;
           resolve('m');
           fb.innerHTML = '<div class="feedback no"><b>Marked as missed.</b> It will show up in your review queue.</div>';

@@ -7,7 +7,7 @@
 
 export const MAX_TESTS = 200;
 const MAX_DELETED = 5000;     // per kind; the newest are kept
-const HIST_MAX = 20;
+const HIST_MAX = 200;
 const HIST_CODES = ['c', 'w', 'r'];
 const RANK = { v: 0, r: 1, w: 2, c: 3 };
 
@@ -35,7 +35,7 @@ export function clean(body) {
       if (a.lastTime) c.lastTime = +a.lastTime || 0;
       if (Array.isArray(a.h)) {
         const h = a.h.filter((e) => Array.isArray(e) && +e[0] > 0 && HIST_CODES.includes(e[1]))
-          .slice(-HIST_MAX).map((e) => [+e[0], e[1]]);
+          .slice(-HIST_MAX).map((e) => (e[2] ? [+e[0], e[1], String(e[2]).slice(0, 80)] : [+e[0], e[1]]));
         if (h.length) c.h = h;
       }
       out.attempts[id] = c;
@@ -59,10 +59,14 @@ export function clean(body) {
   return out;
 }
 
-// result logs h = [[time, 'c' | 'w' | 'r'], ...]: union, oldest first, last HIST_MAX kept
+// result logs h = [[time, 'c' | 'w' | 'r', answer?], ...]: union, oldest first, last HIST_MAX kept
 export function mergeHist(x, y) {
   const seen = new Map();
-  for (const e of [...(x || []), ...(y || [])]) if (Array.isArray(e)) seen.set(e[0] + e[1], e);
+  for (const e of [...(x || []), ...(y || [])]) {
+    if (!Array.isArray(e)) continue;
+    const same = seen.get(e[0] + e[1]);
+    if (!same || e.length > same.length) seen.set(e[0] + e[1], e);     // keep the copy that has the answer
+  }
   return [...seen.values()].sort((p, q) => p[0] - q[0]).slice(-HIST_MAX);
 }
 

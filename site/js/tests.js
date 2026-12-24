@@ -308,8 +308,8 @@
       if (!ans) { t.results[id] = ''; return; }
       const v = App.checkAnswer(p, t.aimeFormat ? String(parseInt(ans, 10)) : ans).verdict;
       t.results[id] = v === 'correct' ? 'c' : v === 'wrong' ? 'w' : 'u';
-      if (v === 'correct') App.record(id, 'c');
-      else if (v === 'wrong') App.record(id, 'w');
+      if (v === 'correct') App.record(id, 'c', null, ans);
+      else if (v === 'wrong') App.record(id, 'w', null, ans);
     });
     App.save();
     App.navigate('/test/' + t.id);
@@ -357,7 +357,7 @@
     App.renderMath(el);
     $$('[data-self]', el).forEach((b) => b.addEventListener('click', () => {
       t.self[b.dataset.id] = b.dataset.self;
-      App.record(b.dataset.id, b.dataset.self);
+      App.record(b.dataset.id, b.dataset.self, null, t.answers[b.dataset.id]);
       App.save();
       results(el, t);
     }));

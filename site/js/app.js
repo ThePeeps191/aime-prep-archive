@@ -30,6 +30,7 @@
       return ({ practice: 'practice', drill: 'practice', paper: 'papers' })[t && t.kind] || 'mock';
     }],
     [/^\/progress$/, () => App.views.progress(appEl), 'progress'],
+    [/^\/history$/, () => App.views.history(appEl), 'history'],
     [/^\/about$/, () => App.views.about(appEl), 'about'],
   ];
 

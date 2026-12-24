@@ -119,7 +119,7 @@
 
     el.innerHTML = `
       <div class="page-head"><div><h1>Your progress</h1><p id="syncStatus">${esc(App.sync ? App.sync.text() : 'Saved in this browser only.')}</p></div>
-        <div class="row"><button class="btn" id="exportBtn">Export</button><label class="btn" for="importIn">Import</label><input type="file" id="importIn" accept="application/json" class="hide"><button class="btn bad" id="resetBtn">Reset</button></div></div>
+        <div class="row"><a class="btn" href="#/history">Full history</a><button class="btn" id="exportBtn">Export</button><label class="btn" for="importIn">Import</label><input type="file" id="importIn" accept="application/json" class="hide"><button class="btn bad" id="resetBtn">Reset</button></div></div>
       <div id="resetBox"></div>
       <div id="exportBox"></div>
       <div class="grid grid-4">

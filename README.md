@@ -36,7 +36,7 @@ tagged as proofs. Problems that a contest reused across rounds
   worked solutions (AoPS Wiki for AIME, Omni-MATH for ~2,100 HMMT problems), links to the official
   solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper. A banner under
   the title shows your record with the problem: new, opened before, solved (when, and whether on the first try),
-  got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 20 in `h`).
+  got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 200 in `h`).
   **Clear result** in the banner forgets them; the star and note stay.
 - **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
   range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty 0.25
@@ -64,6 +64,8 @@ tagged as proofs. Problems that a contest reused across rounds
 - **Progress**: solved counts by topic × difficulty, accuracy by topic, an activity calendar, test history,
   a review queue of missed problems, and export/import. Each test or practice session has a **Delete** button; results
   on its problems stay.
+- **History**: every answer you submitted or looked up, newest first, with the time, what you typed, the result and the test or
+  session it belongs to. Filter by result or search by problem. Code: `site/js/history.js`.
 - Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
 
 ## Difficulty scale (1–10)
@@ -137,8 +139,8 @@ with no sign-in and browser-only progress.
 
 ## Hosted copy
 
-A hosted copy runs at https://claude.ai/artifact/W5zjRfzyqArivRHREZqEM8. It is private to its owner
-until shared from its Share menu. `python pipeline/build_hosted.py <out-dir>` packages `site/` for it:
+The copy that ran on claude.ai was deleted in December 2026 and is no longer kept up to date (its build leaves out the
+History page, for example). `python pipeline/build_hosted.py <out-dir>` packaged `site/` for it:
 one page with the CSS, KaTeX and app code inline, plus `data/problems.json`, `data/sol/*.json`, `data/book/*.json` and 34
 image packs (`data/img/pN.json`, base64 images), about 128 MB. A single publish is capped at 64 MB, so
 republishing takes several calls.

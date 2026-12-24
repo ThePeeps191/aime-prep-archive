@@ -362,18 +362,21 @@
       r.innerHTML = html;
       App.renderMath(r);
     };
+    let unjudged = '';                 // an answer the checker couldn't judge: logged when you mark it yourself
     const check = () => {
       const v = $('#ansIn', el).value;
       if (!v.trim()) return;
+      unjudged = '';
       const res = App.checkAnswer(p, v);
       if (res.verdict === 'correct') {
         fb.innerHTML = '<div class="feedback ok"><b>Correct!</b> Nice work. Solved in ' + App.fmtTime((Date.now() - t0) / 1000) + '.</div>';
-        App.record(p.i, 'c', { lastTime: Math.round((Date.now() - t0) / 1000) });
+        App.record(p.i, 'c', { lastTime: Math.round((Date.now() - t0) / 1000) }, v);
         showAnswer();
       } else if (res.verdict === 'wrong') {
         fb.innerHTML = '<div class="feedback no"><b>Not quite.</b> Try again, or reveal the answer.</div>';
-        App.record(p.i, 'w');
+        App.record(p.i, 'w', null, v);
       } else {
+        unjudged = v;
         fb.innerHTML = '<div class="feedback info">Couldn\'t verify automatically (answer formats differ). Compare with the official answer and mark yourself.</div>';
         showAnswer();
       }
@@ -410,10 +413,11 @@
       if (!cur || cur.s !== 'c') App.record(p.i, 'r');
       refreshAtt();
     });
-    $('#markC', el).addEventListener('click', () => { App.record(p.i, 'c'); refreshAtt(); App.toast('Marked as solved'); });
+    $('#markC', el).addEventListener('click', () => { App.record(p.i, 'c', null, unjudged); unjudged = ''; refreshAtt(); App.toast('Marked as solved'); });
     $('#markW', el).addEventListener('click', () => {
       const cur = App.att(p.i);
-      if (cur && cur.s === 'c') { cur.s = 'w'; cur.t = Date.now(); App.addHist(cur, 'w'); App.save(); } else App.record(p.i, 'w');
+      if (cur && cur.s === 'c') { cur.s = 'w'; cur.t = Date.now(); App.addHist(cur, 'w', unjudged); App.save(); } else App.record(p.i, 'w', null, unjudged);
+      unjudged = '';
       refreshAtt();
       App.toast('Marked as missed. It will show up under "Missed / revealed".');
     });
@@ -503,7 +507,7 @@
     const label = { c: 'Right', w: 'Wrong', r: 'Answer revealed' };
     const shown = h.slice(-8);
     const steps = h.length > 1 ? '<div class="past-steps">' + (h.length > shown.length ? '<span class="muted">' + (h.length - shown.length) + ' earlier ·</span>' : '') +
-      shown.map((e) => '<span class="past-step ps-' + e[1] + '" title="' + label[e[1]] + ' · ' + esc(new Date(e[0]).toLocaleString()) + '">' +
+      shown.map((e) => '<span class="past-step ps-' + e[1] + '" title="' + label[e[1]] + (e[2] ? ': ' + esc(e[2]) : '') + ' · ' + esc(new Date(e[0]).toLocaleString()) + '">' +
         { c: '✓', w: '✗', r: '?' }[e[1]] + ' ' + esc(day(e[0])) + '</span>').join('') + '</div>' : '';
     return '<div class="past past-' + cls + '"><span class="past-icon" aria-hidden="true">' + icon + '</span>' +
       '<div class="past-main"><div><b>' + head + '</b>' + (meta ? '<span class="past-meta"> · ' + esc(meta) + '</span>' : '') + '</div>' + steps + '</div>' +
