@@ -205,79 +205,91 @@ def classify(recs: list[dict]) -> dict:
 
 
 # ------------------------------------------------------------- difficulty
-def profile(r: dict) -> tuple[float, float]:
-    """How hard a round runs, first problem to last, on a rough 1-10 scale of its own (see BOOK_CURVE)."""
-    c, rnd, y = r["contest"], r["round"].lower(), r["year"]
-    tb = "tiebreaker" in rnd
-    if tb:
-        return (4.0, 5.5)
-    if c == "HMMT":
-        if "guts" in rnd:
-            return (3.0, 6.5)
-        if "team" in rnd:
-            return (4.0, 7.5)
-        if "general" in rnd:
-            return (2.5, 5.0)
-        return (4.0, 7.5) if y >= 2008 else (3.5, 6.5)
-    if c == "HMMT-Nov":
-        if "guts" in rnd:
-            return (2.0, 5.5)
-        if "team" in rnd:
-            return (3.0, 6.0)
-        if "theme" in rnd:
-            return (2.5, 5.0)
-        return (2.0, 5.0)
-    if c == "PUMaC":
-        if "team" in rnd:
-            return (3.0, 6.5)
-        if "live" in rnd:
-            return (3.0, 6.0)
-        return (3.5, 6.5) if rnd.endswith(" a") else (2.5, 5.0)
-    if c == "CMIMC":
-        return (3.0, 6.5)
-    if c in ("BMT", "SMT"):
-        if "team" in rnd:
-            return (2.0, 5.5)
-        if any(k in rnd for k in ("guts", "tournament")):
-            return (1.5, 5.0)
-        if any(k in rnd for k in ("general", "individual")):
-            return (1.5, 4.75)
-        if "advanced" in rnd:
-            return (2.5, 5.5)
-        return (2.0, 5.0)
-    if c == "HK-Prelim":
-        return (2.5, 5.5)
-    if c == "MPfG":
-        return (2.0, 6.0)
-    return (2.5, 5.5)
+def round_kind(contest: str, rnd: str, year: int) -> str:
+    """Rounds that run about equally hard share a line in ROUND_LEVELS."""
+    rnd = rnd.lower()
+    if "tiebreaker" in rnd:
+        kind = "tiebreaker"
+    elif "guts" in rnd or "tournament" in rnd:
+        kind = "guts"
+    elif "team" in rnd:
+        kind = "team"
+    elif "general" in rnd or "individual" in rnd:
+        kind = "general"
+    elif "live" in rnd:
+        kind = "live"
+    elif rnd.endswith(" b"):
+        kind = "division b"
+    else:
+        kind = "subject"
+    if contest == "HMMT" and (kind == "subject" and year < 2008 or kind == "team" and year < 2012):
+        kind = "old " + kind
+    return f"{contest} {kind}"
 
 
-# From a round's position scale (profile) to the book's 1-18, fitted to the 222 problems from HMMT, PUMaC and SMT that
-# the book rates. It lands within 2 of the book on 80% of them. The low end, where the book has few problems, is set so
-# that the easiest openers get 1. Omni-MATH's own rating did not improve the fit, so it isn't used.
-BOOK_CURVE = ([1.5, 4.5, 7.5], [1.0, 8.5, 13.75])
+# The book's 1-18 level of the first and the last problem of a round. Made by fit_difficulty.py from the 223 problems of
+# these contests that the book rates and 420 others read and rated without seeing the estimate (difficulty_review.json).
+ROUND_LEVELS = {
+    "BMT general": (0.9, 9.1),
+    "BMT guts": (1.5, 12.1),
+    "BMT subject": (2.4, 9.8),
+    "BMT team": (2.7, 11.1),
+    "BMT tiebreaker": (3.3, 7.7),
+    "CMIMC general": (6.4, 12.0),
+    "CMIMC subject": (5.8, 11.2),
+    "CMIMC team": (6.6, 11.1),
+    "HK-Prelim subject": (5.1, 10.1),
+    "HMMT general": (3.5, 8.0),
+    "HMMT guts": (5.8, 12.9),
+    "HMMT old subject": (6.2, 12.0),
+    "HMMT old team": (6.9, 13.1),
+    "HMMT subject": (5.7, 13.2),
+    "HMMT team": (8.9, 16.4),
+    "HMMT-Nov general": (4.1, 9.1),
+    "HMMT-Nov guts": (3.1, 11.3),
+    "HMMT-Nov subject": (4.8, 9.7),
+    "HMMT-Nov team": (5.8, 10.5),
+    "MPfG subject": (4.9, 10.4),
+    "PUMaC division b": (5.2, 8.6),
+    "PUMaC live": (5.3, 10.5),
+    "PUMaC subject": (6.5, 11.4),
+    "PUMaC team": (6.3, 12.2),
+    "SMT general": (1.4, 7.5),
+    "SMT guts": (3.1, 9.2),
+    "SMT subject": (2.9, 11.5),
+    "SMT team": (3.9, 10.9),
+    "SMT tiebreaker": (6.4, 8.5),
+}
+# HMMT and PUMaC have become harder: levels per year after (or before) 2016
+YEAR_SLOPE = {"HMMT": 0.1, "HMMT-Nov": 0.1, "PUMaC": 0.1}
+ESTIMATION_LEVEL = {"HMMT": 10.5}      # "your score depends on how close you are" questions; 9 elsewhere
+
+
+def round_positions(recs: list[dict]) -> dict[str, float]:
+    """Place of each problem in its round, 0 = first, 1 = last. Estimation questions have none."""
+    by_paper = defaultdict(list)
+    for r in recs:
+        if not r.get("estimation"):
+            by_paper[r["paper"]].append(r)
+    return {r["id"]: k / max(1, len(rs) - 1)
+            for rs in by_paper.values() for k, r in enumerate(sorted(rs, key=lambda r: r["n"]))}
 
 
 def assign_difficulty(recs: list[dict]) -> int:
     """The book's rating where it has one, otherwise an estimate on the same scale. Returns how many the book rates."""
     rated = book_ratings()
-    by_paper = defaultdict(list)
+    place = round_positions(recs)
     for r in recs:
-        by_paper[r["paper"]].append(r)
-    for rs in by_paper.values():
-        rs.sort(key=lambda r: r["n"])
-        last = sum(1 for r in rs if not r.get("estimation")) - 1
-        k = 0
-        for r in rs:
-            if r.get("estimation"):
-                pos = 5.5 if r["contest"] == "HMMT" else 4.5
-            else:
-                lo, hi = profile(r)
-                pos = lo + (hi - lo) * (k / max(1, last)) ** 0.9
-                k += 1
-            r["difficulty"] = r["n"] if r["contest"] == "AIME" else round(float(np.interp(pos, *BOOK_CURVE)))
-            if r["id"] in rated:
-                r["difficulty"], r["book_rated"] = rated[r["id"]], True
+        if r["id"] in rated:
+            r["difficulty"], r["book_rated"] = rated[r["id"]], True
+        elif r["contest"] == "AIME":
+            r["difficulty"] = r["n"]
+        elif r["id"] not in place:
+            r["difficulty"] = round(ESTIMATION_LEVEL.get(r["contest"], 9))
+        else:
+            lo, hi = ROUND_LEVELS[round_kind(r["contest"], r["round"], r["year"])]
+            level = lo + (hi - lo) * place[r["id"]] + YEAR_SLOPE.get(r["contest"], 0) * (r["year"] - 2016)
+            r["difficulty"] = max(1, min(16, round(level)))
     return sum(1 for r in recs if r.get("book_rated"))
 
 

@@ -75,9 +75,11 @@ The scale is the one in the book *Three Digits*. A problem rated 1–15 would fi
 
 - **Rated in the book** (`db` in `problems.js`): all 1,065 AIME problems and 223 from HMMT, PUMaC and SMT. `book_ratings.py`
   reads them from the book's source and matches them to the site's problem ids.
-- **Estimated**: the other 8,755. `profile()` in `build.py` gives each round a range, the problem's place in the round picks
-  a point in it, and `BOOK_CURVE` turns that into 1–18. The curve is fitted to the book's ratings of non-AIME problems: 80% of
-  its estimates are within 2 of the book, and 57% within 1. Easy openers are the least certain, since the book rates few.
+- **Estimated**: the other 8,755. `ROUND_LEVELS` in `build.py` has the level of the first and last problem of each kind of
+  round (e.g. BMT guts), and the problem's place in the round picks a point between them. HMMT and PUMaC also get 0.1 per year,
+  because they have become harder. `fit_difficulty.py` makes the table from the book's ratings and from 496 problems
+  read and rated by Claude without seeing the site's number (`difficulty_review.json`), set to the book's scale. On problems left out of
+  the fit, 88% of the estimates are within 2 of the book and 68% within 1; against the readings it is 77% and 53%.
 
 Omni-MATH's difficulty for HMMT problems is not used, because it didn't improve the fit. Levels and ranges saved on the old
 1–10 scale are converted once, when the site loads (`App.upgradeScale` in `core.js`).
