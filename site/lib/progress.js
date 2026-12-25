@@ -44,6 +44,7 @@ export function clean(body) {
   if (Array.isArray(body.tests)) {
     out.tests = body.tests.filter((t) => isObj(t) && typeof t.id === 'string' && Array.isArray(t.ids)).slice(0, MAX_TESTS);
   }
+  // the site no longer sends or reads these counts (the calendar comes from the result logs); old ones are kept
   if (isObj(body.activity)) {
     for (const [day, n] of Object.entries(body.activity)) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(day) && +n > 0) out.activity[day] = Math.min(1e6, +n);

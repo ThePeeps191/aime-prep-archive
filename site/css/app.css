@@ -326,7 +326,8 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 .hbar .fill { height: 100%; }
 .hbar .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-2); }
 .cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); gap: 3px; overflow-x: auto; padding-bottom: 4px; }
-.cal span { width: 12px; height: 12px; border-radius: 3px; background: var(--surface-3); }
+.cal span, .cal a { width: 12px; height: 12px; border-radius: 3px; background: var(--s0); }
+.cal a:hover { outline: 2px solid var(--fg-2); outline-offset: -2px; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--fg-2); margin-top: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

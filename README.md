@@ -61,7 +61,7 @@ tagged as proofs. Problems that a contest reused across rounds
   two problems per contest per tier. The text lives in `pipeline/handouts/*.md`, so edit it there and
   run `build_handouts.py`.
 - **Past papers**: every round in its original order, readable or sittable as a timed test.
-- **Progress**: solved counts by topic × difficulty, accuracy by topic, an activity calendar, test history,
+- **Progress**: solved counts by topic × difficulty, accuracy by topic, an activity calendar and day streak made from the History entries (click a day to see them), test history,
   a review queue of missed problems, and export/import. Each test or practice session has a **Delete** button; results
   on its problems stay.
 - **History**: every answer you submitted or looked up, newest first, with the time, what you typed, the result and the test or
@@ -119,7 +119,7 @@ its built-in password). **Sign out** (top bar) saves pending progress, ends the 
 copy, so the next person on the same browser starts clean.
 
 **Progress on the server.** `site/api/progress.js` keeps each login's progress (attempts, stars, notes, tests,
-activity calendar) in Redis. It needs an Upstash Redis database connected to the project
+deletions) in Redis. It needs an Upstash Redis database connected to the project
 (Vercel → Storage / Marketplace → Upstash Redis), which adds `KV_REST_API_URL` + `KV_REST_API_TOKEN` or
 `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Both pairs work. The browser keeps working from localStorage and
 syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer copy of an attempt

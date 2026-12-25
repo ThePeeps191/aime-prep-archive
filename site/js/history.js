@@ -3,6 +3,7 @@
  * The rows come from the result logs of the attempts, h = [[time, 'c' | 'w' | 'r', answer?], ...]. Answers
  * are logged since this page exists; for older entries the answer is taken from the test or practice session they
  * belong to. Results that only a saved test knows about are added from that test.
+ * The activity calendar and the day streak on the Progress page count these same rows.
  */
 (function () {
   'use strict';
@@ -10,7 +11,7 @@
   const { esc, $, $$ } = App;
   const PAGE = 100;
   const CODES = { c: 'Right', w: 'Wrong', r: 'Revealed' };
-  const f = { code: '', q: '', shown: PAGE };      // kept while you move around the site
+  const f = { day: '', code: '', q: '', shown: PAGE };      // kept while you move around the site
 
   // -> [{ time (0 = unknown), code, id, p, ans, test }], newest first
   App.submissions = function () {
@@ -62,12 +63,16 @@
     return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   };
 
-  App.views.history = function (el) {
-    const all = App.submissions();
+  // day: show only that day, '2026-01-31' (a square of the activity calendar)
+  App.views.history = function (el, day) {
+    if (day && day !== f.day) { f.code = ''; f.q = ''; }
+    if ((day || '') !== f.day) f.shown = PAGE;
+    f.day = day || '';
+    const all = App.submissions().filter((r) => !day || (r.time && App.dayKey(new Date(r.time)) === day));
     const count = (code) => all.filter((r) => r.code === code).length;
     const seg = [['', 'All', all.length], ['c', 'Right', count('c')], ['w', 'Wrong', count('w')], ['r', 'Revealed', count('r')]];
     el.innerHTML = `
-      <div class="page-head"><div><h1>History</h1><p>Every answer you submitted and every answer you looked up, newest first.</p></div>
+      <div class="page-head"><div><h1>History</h1><p>${day ? 'Showing one day: ' + esc(dayName(new Date(day + 'T12:00').getTime())) + '. <a href="#/history">Show all days</a>' : 'Every answer you submitted and every answer you looked up, newest first.'}</p></div>
         <a class="btn" href="#/progress">Progress →</a></div>
       <div class="card">
         <div class="row" style="margin-bottom:12px">
@@ -85,11 +90,11 @@
         const text = (App.title(r.p) + ' ' + App.shortTitle(r.p) + ' ' + (r.test ? r.test.title : '')).toLowerCase();
         return words.every((w) => text.includes(w));
       });
-      let day = null;
+      let last = null;
       const body = rows.slice(0, f.shown).map((r) => {
         const name = dayName(r.time);
-        const head = name === day ? '' : '<tr class="hist-day"><th colspan="5">' + esc(name) + '</th></tr>';
-        day = name;
+        const head = name === last ? '' : '<tr class="hist-day"><th colspan="5">' + esc(name) + '</th></tr>';
+        last = name;
         const time = r.time ? new Date(r.time) : null;
         return head + '<tr><td class="hist-time">' + (time ? '<time datetime="' + time.toISOString() + '" title="' + esc(time.toLocaleString()) + '">' + esc(time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</time>' : '') +
           '</td><td><a href="#/p/' + esc(r.id) + '">' + esc(App.shortTitle(r.p)) + '</a></td><td>' + (r.ans ? '<code>' + esc(r.ans) + '</code>' : '<span class="muted">—</span>') +
@@ -99,7 +104,7 @@
       $('#hRows', el).innerHTML = body
         ? '<table class="tbl hist"><thead><tr><th>Time</th><th>Problem</th><th>Your answer</th><th>Result</th><th class="hist-in">Test or session</th></tr></thead><tbody>' + body + '</tbody></table>' +
           (rows.length > f.shown ? '<div class="pager"><button class="btn" id="hMore">Show more (' + (rows.length - f.shown).toLocaleString() + ' left)</button></div>' : '')
-        : '<div class="empty">' + (all.length ? 'Nothing matches.' : 'No answers yet. <a href="#/practice">Start practising</a>.') + '</div>';
+        : '<div class="empty">' + (all.length ? 'Nothing matches.' : day ? 'No answers on this day.' : 'No answers yet. <a href="#/practice">Start practising</a>.') + '</div>';
       const more = $('#hMore', el);
       if (more) more.addEventListener('click', () => { f.shown += PAGE; draw(); });
     };

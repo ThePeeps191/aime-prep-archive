@@ -1,7 +1,7 @@
 /* serversync.js: keep progress on the site's own server when it runs on Vercel (api/progress.js).
  *
  * localStorage stays the working copy (fast, works offline). On load the server copy for the signed-in
- * user is merged in; afterwards the whole progress (attempts, tests, activity calendar) is sent a few
+ * user is merged in; afterwards the whole progress (attempts, tests, deletions) is sent a few
  * seconds after each change, and the server merges it with what it has (per problem see App.mergeAttempt in
  * core.js; tests are unioned; deletions are remembered, see App.mergeDeleted), so two devices don't overwrite
  * each other. Settings and an unfinished Practice session
@@ -51,7 +51,7 @@
       if (v.h && v.h.length) c.h = v.h;
       attempts[id] = c;
     }
-    return { attempts, tests: (st.tests || []).slice(0, 200), activity: st.activity || {}, deleted: App.deletions() };
+    return { attempts, tests: (st.tests || []).slice(0, 200), deleted: App.deletions() };
   }
 
   // same rules as the server (lib/progress.js); returns true if local progress changed
@@ -80,9 +80,6 @@
       st.tests.sort((x, y) => (y.created || 0) - (x.created || 0));
       st.tests = st.tests.slice(0, 200);
       changed = true;
-    }
-    for (const [day, n] of Object.entries(prog.activity || {})) {
-      if ((st.activity[day] || 0) < n) { st.activity[day] = n; changed = true; }
     }
     return changed;
   }
@@ -180,7 +177,7 @@
   // local progress belongs to whoever signed in last on this browser; never mix two accounts
   const OWNER = 'aimeprep.syncUser';
   function clearLocalProgress() {
-    App.state.attempts = {}; App.state.tests = []; App.state.activity = {}; App.state.deleted = {};
+    App.state.attempts = {}; App.state.tests = []; App.state.deleted = {};
     App.saveLocal();
     try { localStorage.removeItem('aimeprep.practice'); } catch (e) { /* ignore */ }
   }

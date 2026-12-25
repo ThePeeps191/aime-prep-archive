@@ -2,7 +2,7 @@
  *
  * localStorage stays the working copy (fast, offline). When the `db` capability is available,
  * progress is mirrored to documents under data/users/<viewer id>/, which only that viewer can read:
- *   meta            activity calendar, and what was deleted (App.mergeDeleted)
+ *   meta            what was deleted (App.mergeDeleted)
  *   tests           the 60 most recent tests
  *   att-<C>-<dec>   attempts for contest C, years dec..dec+9 (keeps every document far below 256 KiB)
  * On load each document is read once and merged (App.mergeAttempt per problem, tests are unioned);
@@ -48,7 +48,7 @@
   }
   function build(name) {
     const st = App.state;
-    if (name === 'meta') return { activity: st.activity || {}, deleted: App.deletions() };
+    if (name === 'meta') return { deleted: App.deletions() };
     if (name === 'tests') return { tests: (st.tests || []).slice(0, 60) };
     const a = {};
     for (const [id, v] of Object.entries(st.attempts || {})) {
@@ -71,9 +71,6 @@
     const gone = App.deletions();
     if (name === 'meta') {
       changed = App.mergeDeleted(body.deleted);
-      for (const [k, v] of Object.entries(body.activity || {})) {
-        if ((st.activity[k] || 0) < v) { st.activity[k] = v; changed = true; }
-      }
     } else if (name === 'tests') {
       const have = new Map(st.tests.map((t) => [t.id, t]));
       for (const t of body.tests || []) {
@@ -163,11 +160,11 @@
       base = 'data/users/' + uid + '/';
       const names = shardNames();
       const timeout = new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 12000));
-      const before = JSON.stringify([App.state.attempts, App.state.tests.length, App.state.activity]);
+      const before = JSON.stringify([App.state.attempts, App.state.tests.length]);
       await Promise.race([Promise.all(names.map((n) => readShard(n))), timeout]);
       ready = true;
       setStatus('synced');
-      const after = JSON.stringify([App.state.attempts, App.state.tests.length, App.state.activity]);
+      const after = JSON.stringify([App.state.attempts, App.state.tests.length]);
       if (after !== before) {
         App.saveLocal();
         App.route();               // show progress merged from other devices

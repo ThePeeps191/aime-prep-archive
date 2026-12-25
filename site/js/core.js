@@ -84,7 +84,7 @@
   // ------------------------------------------------------------ store
   const KEY = 'aimeprep.v1';
   function emptyState() {
-    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system', scale: 18 }, activity: {}, deleted: { tests: {}, attempts: {} } };
+    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system', scale: 18 }, deleted: { tests: {}, attempts: {} } };
   }
   let state;
   try {
@@ -92,6 +92,7 @@
   } catch (e) {
     state = emptyState();
   }
+  delete state.activity;      // a separate count per day, before the calendar was made from the History entries
   state.settings = Object.assign(emptyState().settings, App.upgradeScale(state.settings || {}));
   let saveTimer = null;
   App.state = state;
@@ -103,10 +104,9 @@
     saveTimer = setTimeout(App.saveLocal, 120);
     if (App.sync && App.sync.schedule) App.sync.schedule();
   };
-  App.today = () => {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  };
+  // the local calendar day, '2026-01-31'
+  App.dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  App.today = () => App.dayKey(new Date());
   App.att = (id) => state.attempts[id];
 
   // Each attempt keeps a log of results, h = [[time, 'c' | 'w' | 'r', answer?], ...] oldest first, for the
@@ -217,7 +217,6 @@
       a.n = (a.n || 0) + 1;
       if (a.s !== 'c' || status === 'c') a.s = status;
       if (status === 'c' && !a.solvedAt) a.solvedAt = Date.now();
-      state.activity[App.today()] = (state.activity[App.today()] || 0) + 1;
       App.addHist(a, status, ans);
     } else if (!a.s || RANK[status] > RANK[a.s]) {
       a.s = status;
