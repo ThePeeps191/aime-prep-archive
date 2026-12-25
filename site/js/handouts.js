@@ -66,7 +66,7 @@
       const tiers = H.tiers.map((tier) => {
         const list = (h.practice[tier.key] || []).map((id) => App.byId.get(id)).filter(Boolean);
         if (!list.length) return '';
-        const range = list.length ? list[0].d.toFixed(1) + '–' + list[list.length - 1].d.toFixed(1) : '';
+        const range = list.length ? [...new Set([list[0].d, list[list.length - 1].d])].join('–') : '';
         return '<h3 class="ho-tier">' + esc(tier.name) + ' <span class="muted">difficulty ' + range + '</span></h3>' +
           '<div class="plist">' + list.map((p) => {
             num += 1;

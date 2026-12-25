@@ -1,8 +1,8 @@
 # AIME Prep Archive
 
 A local study site for AIME preparation. It holds **10,043 past problems** from the AIME and similar
-short-answer competitions. Every problem is tagged by topic and sub-topic and rated on a single 1–10
-difficulty scale anchored to AIME problem numbers.
+short-answer competitions. Every problem is tagged by topic and sub-topic and rated on the difficulty
+scale of the book *Three Digits* (1–18, by the place a problem would have on a modern AIME).
 
 **To use it:** open `site/index.html` in a browser (double-click works). No server or install is needed,
 and it works offline. Your progress is saved in the browser's localStorage. Use **Progress → Export** to back it up.
@@ -39,8 +39,8 @@ tagged as proofs. Problems that a contest reused across rounds
   got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 200 in `h`).
   **Clear result** in the banner forgets them; the star and note stay.
 - **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
-  range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty 0.25
-  after a first-try solve and lowers it 0.25 after a miss. You can retry a wrong answer, give up, or skip. The live
+  range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty by 1
+  after a first-try solve and lowers it by 1 after a miss. You can retry a wrong answer, give up, or skip. The live
   session survives a reload. Ending it saves it with per-problem results under Progress → Tests.
   Practice replaced the old Topic drill: `#drill` links open Practice with the same topic or sub-topic selected,
   and drill results saved earlier still open from Progress. Code: `site/js/practice.js`.
@@ -68,15 +68,19 @@ tagged as proofs. Problems that a contest reused across rounds
   session it belongs to. Filter by result or search by problem. Code: `site/js/history.js`.
 - Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
 
-## Difficulty scale (1–10)
+## Difficulty scale (1–18)
 
-The scale is anchored to AIME positions: #1 ≈ 3.0, #5 ≈ 3.75, #8 ≈ 4.5, #12 ≈ 5.5, #15 ≈ 6.5. AIMEs before
-1994 are shifted 0.5 lower, and 1994–2005 0.25 lower. Other rounds are mapped onto the same scale from
-the problem's position in its round and a per-round range. Examples: HMMT Feb subject tests 4.0→7.5,
-HMMT Feb guts 3.0→6.5, HMMT Nov general 2.0→5.0, PUMaC A 3.5→6.5, PUMaC B 2.5→5.0, CMIMC 3.0→6.5,
-BMT/SMT subject tests 2.0→5.0, tiebreakers 4.0→5.5, HK Prelim 2.5→5.5, Math Prize for Girls 2.0→6.0. For HMMT problems Omni-MATH also
-rates, 25% of its rating is blended in. Treat ±0.5 as noise. Bands: Intro (<2.5), Warm-up AIME, Early
-AIME, Mid AIME, Late AIME, and Olympiad-level (≥6.5).
+The scale is the one in the book *Three Digits*. A problem rated 1–15 would fit at that number on a modern AIME
+(2015–2026); 16–18 are olympiad problems. Badges show one to five dots (1–3, 4–6, 7–9, 10–12, 13–15) or a star (16–18).
+
+- **Rated in the book** (`db` in `problems.js`): all 1,065 AIME problems and 223 from HMMT, PUMaC and SMT. `book_ratings.py`
+  reads them from the book's source and matches them to the site's problem ids.
+- **Estimated**: the other 8,755. `profile()` in `build.py` gives each round a range, the problem's place in the round picks
+  a point in it, and `BOOK_CURVE` turns that into 1–18. The curve is fitted to the book's ratings of non-AIME problems: 80% of
+  its estimates are within 2 of the book, and 57% within 1. Easy openers are the least certain, since the book rates few.
+
+Omni-MATH's difficulty for HMMT problems is not used, because it didn't improve the fit. Levels and ranges saved on the old
+1–10 scale are converted once, when the site loads (`App.upgradeScale` in `core.js`).
 
 ## Topics
 

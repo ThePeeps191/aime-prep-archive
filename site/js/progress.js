@@ -71,7 +71,7 @@
         const s = step(g.c);
         const ink = s >= 4 ? 'var(--s-ink-hi)' : 'var(--fg)';
         const tipTxt = '<b>' + esc(App.TOPICS[t]) + ' · ' + esc(b.name) + '</b><br>' + g.c + ' solved of ' + g.t + ' attempted<br>' + (avail[t + '|' + b.key] || 0) + ' problems available';
-        heat += '<a class="hc" href="#/browse?t=' + t + '&d0=' + (b.key === 1 ? 1 : bands[b.key - 2].max) + '&d1=' + Math.min(10, b.max) + '&st=unsolved" data-tip="' + esc(tipTxt) +
+        heat += '<a class="hc" href="#/browse?t=' + t + '&d0=' + b.lo + '&d1=' + b.hi + '&st=unsolved" data-tip="' + esc(tipTxt) +
           '" style="background:var(--s' + s + ');color:' + ink + ';text-decoration:none">' + (g.c || (g.t ? '0' : '')) + '</a>';
       });
     });
@@ -181,6 +181,7 @@
         const s = JSON.parse(txt);
         if (!s || typeof s.attempts !== 'object') throw new Error('bad file');
         Object.assign(App.state, s);
+        App.upgradeScale(App.state.settings);
         App.save();
         App.toast('Progress imported');
         App.route();

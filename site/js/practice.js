@@ -11,13 +11,13 @@
   const App = window.App;
   const { esc, $, $$ } = App;
   const KEY = 'aimeprep.practice';
-  const STEP = { c: 0.25, c2: 0.1, m: -0.25, s: 0 };   // level change per outcome
+  const STEP = { c: 1, c2: 0.5, m: -1, s: 0 };   // level change per outcome
   let timer = null;
   let memSession = null;                                // fallback when localStorage is blocked
 
   // ---------------------------------------------------------------- session store
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return s; } catch (e) { /* blocked */ }
+    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return App.upgradeScale(s); } catch (e) { /* blocked */ }
     return memSession;
   }
   function store(S) {
@@ -39,7 +39,7 @@
     const pool = eligible(S.opts).filter((p) => !seen.has(p.i));
     if (!pool.length) return null;
     if (!S.opts.adaptive) return rand(pool);
-    for (const w of [0.3, 0.6, 1]) {
+    for (const w of [1, 2, 3]) {
       const near = pool.filter((p) => Math.abs(p.d - S.level) <= w);
       if (near.length) return rand(near);
     }
@@ -100,7 +100,7 @@
 
   // ---------------------------------------------------------------- setup screen
   function setup(el, qs) {
-    const s = Object.assign({ t: [], g: [], c: [], d0: 2.5, d1: 7, adaptive: true, level: App.state.settings.level || 4.5, fresh: true, af: false },
+    const s = Object.assign({ t: [], g: [], c: [], d0: 1, d1: 15, adaptive: true, level: App.state.settings.level || 7, fresh: true, af: false },
       App.state.settings.practice || {});
     const init = new URLSearchParams(qs || '');
     if (init.get('t')) { s.t = init.get('t').split(',').filter((t) => App.TOPICS[t]); s.g = []; }
@@ -116,9 +116,9 @@
           <div class="field"><span>Topics (none selected = all)</span><div class="filter-chips" id="pt">${Object.keys(App.TOPICS).map((t) => '<button class="chip" data-v="' + t + '"><span class="dot" style="background:var(--t' + t + ')"></span>' + esc(App.TOPICS[t]) + '</button>').join('')}</div></div>
           <div class="field"><span>Sub-topics (optional)</span><div class="filter-chips" id="pg"></div></div>
           <div class="field"><span>Contests (none selected = all)</span><div class="filter-chips" id="pc">${App.CONTEST_KEYS.map((k) => '<button class="chip" data-v="' + k + '">' + esc(App.contestName(k)) + '</button>').join('')}</div></div>
-          <div class="field"><span>Difficulty range</span><div class="range-row"><input type="number" id="d0" min="1" max="10" step="0.25" value="${s.d0}" aria-label="Lowest difficulty"><input type="number" id="d1" min="1" max="10" step="0.25" value="${s.d1}" aria-label="Highest difficulty"></div></div>
+          <div class="field"><span>Difficulty range</span><div class="range-row"><input type="number" id="d0" min="1" max="18" step="1" value="${s.d0}" aria-label="Lowest difficulty"><input type="number" id="d1" min="1" max="18" step="1" value="${s.d1}" aria-label="Highest difficulty"></div></div>
           <label class="check"><input type="checkbox" id="adaptive" ${s.adaptive ? 'checked' : ''}> Adapt to me: harder after a solve, easier after a miss</label>
-          <div class="field" id="lvlField" style="margin-top:10px"><span>Start at level</span><div class="row"><input type="number" id="lvl" min="1" max="10" step="0.25" value="${s.level}" style="max-width:110px"><span class="hint" id="lvlEq"></span></div></div>
+          <div class="field" id="lvlField" style="margin-top:10px"><span>Start at level</span><div class="row"><input type="number" id="lvl" min="1" max="18" step="1" value="${App.fmtLevel(s.level)}" style="max-width:110px"><span class="hint" id="lvlEq"></span></div></div>
           <label class="check"><input type="checkbox" id="fresh" ${s.fresh ? 'checked' : ''}> Only problems I haven't attempted</label>
           <label class="check"><input type="checkbox" id="af" ${s.af ? 'checked' : ''}> AIME-style answers only (integers 0–999)</label>
           <div class="row" style="margin-top:16px"><button class="btn primary lg" id="go">Start practising</button><span id="poolInfo" class="hint"></span></div>
@@ -149,10 +149,10 @@
       chipSet('pg', 'g');
     };
     const opts = () => {
-      let d0 = +$('#d0', el).value || 1, d1 = +$('#d1', el).value || 10;
+      let d0 = +$('#d0', el).value || 1, d1 = +$('#d1', el).value || App.DMAX;
       if (d0 > d1) [d0, d1] = [d1, d0];
       return { t: [...sel.t], g: [...sel.g], c: [...sel.c], d0, d1, adaptive: $('#adaptive', el).checked,
-        level: +$('#lvl', el).value || 4.5, fresh: $('#fresh', el).checked, af: $('#af', el).checked };
+        level: +$('#lvl', el).value || 7, fresh: $('#fresh', el).checked, af: $('#af', el).checked };
     };
     const refresh = () => {
       const o = opts();
@@ -170,7 +170,7 @@
       const o = opts();
       App.state.settings.practice = o;
       App.save();
-      const S = { started: Date.now(), opts: o, level: 0, level0: 0, seen: [], log: [], streak: 0, best: 0, cur: null };
+      const S = { scale: 18, started: Date.now(), opts: o, level: 0, level0: 0, seen: [], log: [], streak: 0, best: 0, cur: null };
       S.level = S.level0 = clampLevel(S, o.level);
       const p = pickNext(S);
       if (!p) { App.toast('No problems match. Widen the range or clear some filters.'); return; }
@@ -200,7 +200,7 @@
       '<div class="pr-stat bad"><b>' + st.missed + '</b><span>missed</span></div>' +
       '<div class="pr-stat"><b>' + st.skipped + '</b><span>skipped</span></div>' +
       '<div class="pr-stat"><b>' + S.streak + '</b><span>streak' + (S.best > S.streak ? ' · best ' + S.best : '') + '</span></div>' +
-      (S.opts.adaptive ? '<div class="pr-stat"><b>' + S.level.toFixed(2) + '</b><span>level</span></div>' : '') +
+      (S.opts.adaptive ? '<div class="pr-stat"><b>' + App.fmtLevel(S.level) + '</b><span>level</span></div>' : '') +
       '<div class="pr-trail" aria-label="Recent results">' + trail + '</div>';
   }
 
@@ -228,12 +228,12 @@
 
         <div class="card" style="margin-top:14px">
           <div class="row">
-            <h2 style="margin:0">Problem ${st.done + (cur.done ? 0 : 1)}</h2>${App.diffBadge(p.d, true)}${App.topicChip(p.t)}
+            <h2 style="margin:0">Problem ${st.done + (cur.done ? 0 : 1)}</h2>${App.diffBadge(p, true)}${App.topicChip(p.t)}
             <span class="spacer"></span>
             <button class="btn sm ghost" id="starBtn" title="Star (s)">${a.star ? '★ Starred' : '☆ Star'}</button>
             <span class="timer" id="prTimer" title="Time on this problem">0:00</span>
           </div>
-          <div class="hint" style="margin:4px 0 12px"><a href="#/p/${esc(p.i)}" class="muted">${esc(App.title(p))}</a> · ${esc(App.aimeEquiv(p.d))}</div>
+          <div class="hint" style="margin:4px 0 12px"><a href="#/p/${esc(p.i)}" class="muted">${esc(App.title(p))}</a></div>
           ${hasBoth ? '<div class="view-tabs"><button class="btn sm on" data-view="orig">Original</button><button class="btn sm" data-view="text">Text (LaTeX)</button></div>' : ''}
           <div id="stmt">${App.statementHTML(p, 'orig')}</div>
         </div>
@@ -445,7 +445,7 @@
       results[x.i] = x.r === 'c' || x.r === 'c2' ? 'c' : x.r === 'm' ? 'w' : '';
     });
     const elapsed = S.log.reduce((m, x) => m + (x.secs || 0), 0);
-    const range = o.adaptive ? 'level ' + S.level0.toFixed(2) + ' → ' + S.level.toFixed(2) : o.d0 + '–' + o.d1;
+    const range = o.adaptive ? 'level ' + App.fmtLevel(S.level0) + ' → ' + App.fmtLevel(S.level) : o.d0 + '–' + o.d1;
     const t = {
       id: 't' + Date.now().toString(36), kind: 'practice', title: 'Practice: ' + poolName(o) + ' (' + range + ')', ids, minutes: 0, aimeFormat: false,
       created: S.started, started: S.started, finished: Date.now(), elapsed, answers, flags: {}, results, self: {},

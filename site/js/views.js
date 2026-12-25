@@ -34,10 +34,8 @@
     const tcount = countBy(P.filter(visible), (p) => p.t);
     const topics = Object.keys(App.TOPICS).map((t) =>
       '<a class="chip topic topic-' + t + '" href="#/browse?t=' + t + '">' + esc(App.TOPICS[t]) + ' · ' + (tcount[t] || 0).toLocaleString() + '</a>').join(' ');
-    const scale = App.BANDS.map((b, i) => {
-      const lo = i === 0 ? 1 : App.BANDS[i - 1].max;
-      const hi = b.max > 10 ? 10 : b.max;
-      return '<a class="scale-step" href="#/browse?d0=' + lo + '&d1=' + hi + '" style="color:inherit;text-decoration:none">' + App.pips(b.key) + '<b>' + lo + '–' + hi + ' · ' + b.name + '</b><span class="muted">' + b.desc + '</span></a>';
+    const scale = App.BANDS.map((b) => {
+      return '<a class="scale-step" href="#/browse?d0=' + b.lo + '&d1=' + b.hi + '" style="color:inherit;text-decoration:none">' + App.pips(b.key) + '<b>' + (b.key === 6 ? b.lo + '–' + b.hi + ' · ' : '') + b.name + '</b><span class="muted">' + b.desc + '</span></a>';
     }).join('');
     const recent = Object.entries(App.state.attempts).filter(([, a]) => a.s && a.s !== 'v').sort((a, b) => b[1].t - a[1].t).slice(0, 6)
       .map(([id, a]) => App.byId.get(id) ? '<a class="chip" href="#/p/' + id + '">' + esc(App.shortTitle(App.byId.get(id))) + ' ' + App.statusPill(id) + '</a>' : '').join(' ');
@@ -47,7 +45,7 @@
         <div class="card">
           <h1>Prepare for the AIME with ${P.length.toLocaleString()} past problems</h1>
           <p class="lead">Every AIME since 1983, plus HMMT, PUMaC, CMIMC, BMT, SMT, Math Prize for Girls and the HK IMO Preliminary Selection Contest.
-          Each problem is tagged by topic and rated on one 1–10 difficulty scale, so you can train at exactly your level.</p>
+          Each problem is tagged by topic and rated on one difficulty scale, 1–15 by its place on a modern AIME and 16–18 for olympiad problems, so you can train at exactly your level.</p>
           <div class="hero-actions">
             <a class="btn primary lg" href="#/mock">Start a mock AIME</a>
             <a class="btn lg" href="#/practice">Practice, problem after problem</a>
@@ -55,8 +53,8 @@
             <button class="btn lg" id="levelBtn">Random problem at my level</button>
           </div>
           <div class="row" style="margin-top:14px">
-            <label class="field" style="flex:1;max-width:340px"><span>My level: <b id="lvlVal">${(App.state.settings.level || 4.5).toFixed(1)}</b> <span id="lvlEq" class="muted"></span></span>
-            <input type="range" id="lvl" min="1.5" max="7.5" step="0.25" value="${App.state.settings.level || 4.5}"></label>
+            <label class="field" style="flex:1;max-width:340px"><span>My level: <b id="lvlVal">${App.state.settings.level || 7}</b> <span id="lvlEq" class="muted"></span></span>
+            <input type="range" id="lvl" min="1" max="18" step="1" value="${App.state.settings.level || 7}"></label>
           </div>
         </div>
         <div class="kpis">
@@ -67,15 +65,15 @@
         </div>
       </section>
       ${recent ? '<div class="section"><div class="section-title"><h2>Recently worked on</h2><a href="#/progress">All progress →</a></div><div class="row">' + recent + '</div></div>' : ''}
-      <div class="section"><div class="section-title"><h2>Difficulty scale</h2><span class="muted">Anchored to AIME problem numbers</span></div><div class="scale">${scale}</div></div>
+      <div class="section"><div class="section-title"><h2>Difficulty scale</h2><span class="muted">From the book <a href="#/book">Three Digits</a></span></div><div class="scale">${scale}</div></div>
       <div class="section"><div class="section-title"><h2>Topics</h2><span>${App.HANDOUTS ? '<a href="#/handouts">Handouts</a> · ' : ''}<a href="#/topics">Sub-topics →</a></span></div><div class="row">${topics}</div></div>
       <div class="section"><div class="section-title"><h2>Contests</h2><a href="#/papers">Past papers →</a></div><div class="grid grid-4">${cards}</div></div>
     `;
     const lvl = $('#lvl', el);
     const upd = () => {
       const v = +lvl.value;
-      $('#lvlVal', el).textContent = v.toFixed(2).replace(/0$/, '');
-      $('#lvlEq', el).textContent = '(' + App.band(v).name + ', ' + App.aimeEquiv(v) + ')';
+      $('#lvlVal', el).textContent = v;
+      $('#lvlEq', el).textContent = '(' + App.aimeEquiv(v) + ')';
     };
     lvl.addEventListener('input', upd);
     lvl.addEventListener('change', () => { App.state.settings.level = +lvl.value; App.save(); });
@@ -84,7 +82,7 @@
   };
 
   App.randomAtLevel = function (level) {
-    const pool = App.P.filter((p) => visible(p) && p.a && Math.abs(p.d - level) <= 0.4 && !(App.att(p.i) && App.att(p.i).s === 'c'));
+    const pool = App.P.filter((p) => visible(p) && p.a && Math.abs(p.d - level) <= 1 && !(App.att(p.i) && App.att(p.i).s === 'c'));
     if (!pool.length) { App.toast('No unsolved problems near that level.'); return; }
     const p = pool[Math.floor(Math.random() * pool.length)];
     App.setListContext([p.i], 'Random at level ' + level, '#/');
@@ -125,10 +123,10 @@
           <h3>Contest</h3><div class="filter-chips">${contestChips}</div>
           <h3>Topic</h3><div class="filter-chips">${topicChips}</div>
           <h3>Sub-topic</h3><div class="filter-chips">${tagChips}</div>
-          <h3>Difficulty <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">${f.d0.toFixed(1)}–${f.d1.toFixed(1)}</span></h3>
+          <h3>Difficulty <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">${f.d0}–${f.d1}</span></h3>
           <div class="range-row">
-            <label class="field"><span>Min</span><input type="number" id="fd0" min="1" max="10" step="0.25" value="${f.d0}"></label>
-            <label class="field"><span>Max</span><input type="number" id="fd1" min="1" max="10" step="0.25" value="${f.d1}"></label>
+            <label class="field"><span>Min</span><input type="number" id="fd0" min="1" max="18" step="1" value="${f.d0}"></label>
+            <label class="field"><span>Max</span><input type="number" id="fd1" min="1" max="18" step="1" value="${f.d1}"></label>
           </div>
           <h3>Year</h3>
           <div class="range-row">
@@ -173,9 +171,9 @@
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(qt); go({ q: q.value.trim() }); } });
     const num = (id, key, lo, hi) => $(id, el).addEventListener('change', (e) => {
       const v = e.target.value === '' ? '' : Math.min(hi, Math.max(lo, +e.target.value));
-      go({ [key]: key.startsWith('d') ? (v === '' ? (key === 'd0' ? 1 : 10) : v) : v });
+      go({ [key]: key.startsWith('d') ? (v === '' ? (key === 'd0' ? 1 : App.DMAX) : v) : v });
     });
-    num('#fd0', 'd0', 1, 10); num('#fd1', 'd1', 1, 10); num('#fy0', 'y0', 1983, 2030); num('#fy1', 'y1', 1983, 2030);
+    num('#fd0', 'd0', 1, App.DMAX); num('#fd1', 'd1', 1, App.DMAX); num('#fy0', 'y0', 1983, 2030); num('#fy1', 'y1', 1983, 2030);
     $('#fst', el).addEventListener('change', (e) => go({ st: e.target.value }));
     $('#fsort', el).addEventListener('change', (e) => go({ sort: e.target.value, seed: Math.floor(Math.random() * 1e6) }));
     $('#fans', el).addEventListener('change', (e) => go({ ans: e.target.checked }));
@@ -212,7 +210,7 @@
     else if (p.x || !p.m) body = '<div class="pcard-body">' + (p.x ? App.prepLatex(App.previewText(p), null) : esc(App.previewText(p))) + '</div>';
     else body = '<div class="pcard-body pic">' + App.imgTag(p.m, 'stmt-img', App.title(p)) + '</div>'; // the printed problem: its extracted text has broken maths
     return '<a class="pcard' + cls + '" href="#/p/' + p.i + '">' +
-      '<div class="pcard-head"><span class="pcard-title">' + esc(App.title(p)) + '</span>' + App.diffBadge(p.d) + App.topicChip(p.t) + tags +
+      '<div class="pcard-head"><span class="pcard-title">' + esc(App.title(p)) + '</span>' + App.diffBadge(p) + App.topicChip(p.t) + tags +
       '<span class="spacer"></span>' + App.statusPill(p.i) + '</div>' + body + '</a>';
   }
   V.card = card;
@@ -241,7 +239,6 @@
     const paper = App.byPaper.get(p.q) || [];
     const tags = (p.g || []).map((g) => '<a class="chip" href="#/browse?g=' + g + '">' + esc(App.TAGS[g].name) + '</a>').join(' ');
     const hasBoth = p.m && p.x;
-    const band = App.band(p.d);
     const flags = [];
     if (p.f && p.f.includes('p')) flags.push('<span class="chip" title="Asks for a proof">Proof</span>');
     if (p.f && p.f.includes('e')) flags.push('<span class="chip" title="Estimation problem, scored by closeness">Estimation</span>');
@@ -254,7 +251,7 @@
     if (p.sp && App.LOCAL_PDFS) links.push('<a href="' + esc(p.sp) + '" target="_blank" rel="noopener">Original problem PDF (local) ↗</a>');
     if (p.so) links.push('<a href="' + esc(p.so) + '" target="_blank" rel="noopener">Original problem PDF (online) ↗</a>');
 
-    const sim = similar(p).map((s) => '<a href="#/p/' + s.i + '"><span>' + esc(App.shortTitle(s)) + '</span>' + App.diffBadge(s.d) + '</a>').join('');
+    const sim = similar(p).map((s) => '<a href="#/p/' + s.i + '"><span>' + esc(App.shortTitle(s)) + '</span>' + App.diffBadge(s) + '</a>').join('');
     const answerable = !!p.a;
     const inputHint = p.af ? 'Integer 0–999' : 'e.g. 3/4, 2\\sqrt{3}, (1,2)';
 
@@ -263,7 +260,7 @@
         <section>
           <div class="crumbs"><a href="#/papers/${esc(p.c)}">${esc(App.contestName(p.c))}</a> › <a href="#/paper/${esc(p.q)}">${p.y} ${esc(p.r)}</a> › Problem ${p.n}
             ${ctx && pos ? ' · <a href="' + esc(ctx.href || '#/browse') + '">' + esc(ctx.label || 'list') + '</a> ' + pos : ''}</div>
-          <div class="problem-title"><h1>${esc(App.title(p))}</h1>${App.diffBadge(p.d, true)}<span class="muted" style="font-size:13px">${App.aimeEquiv(p.d)}</span></div>
+          <div class="problem-title"><h1>${esc(App.title(p))}</h1>${App.diffBadge(p, true)}</div>
           <div class="row" style="margin-bottom:14px">${App.topicChip(p.t)} ${tags} ${flags.join(' ')} <span class="spacer"></span>
             <button class="btn sm ghost" id="starBtn" title="Star (s)">${a.star ? '★ Starred' : '☆ Star'}</button></div>
           <div id="past">${pastHTML(a, seenBefore, true)}</div>
@@ -315,7 +312,7 @@
             <dl class="kv">
               <dt>Contest</dt><dd>${esc(App.CONTESTS[p.c] ? App.CONTESTS[p.c].full : p.c)}</dd>
               <dt>Round</dt><dd>${p.y} · ${esc(p.r)} · #${p.n}${paper.length ? ' of ' + paper.length : ''}</dd>
-              <dt>Difficulty</dt><dd>${p.d.toFixed(1)} / 10 · ${esc(band.name)}</dd>
+              <dt>Difficulty</dt><dd>${p.d} of 18, ${App.aimeEquiv(p.d)} (${p.db ? 'rated in <a href="#/book">Three Digits</a>' : '<a href="#/about">estimate</a>'})</dd>
               <dt>Topic</dt><dd>${esc(App.TOPICS[p.t])}</dd>
               ${p.k ? '<dt>Also as</dt><dd>' + p.k.map(esc).join(', ') + '</dd>' : ''}
             </dl>
@@ -328,7 +325,7 @@
           ${sim ? '<div class="card"><h3>Similar problems</h3><div class="simlist">' + sim + '</div></div>' : ''}
           <div class="card">
             <h3>Same paper</h3>
-            <div class="row" style="gap:4px">${paper.map((q) => '<a class="btn sm' + (q.i === p.i ? ' on' : '') + '" href="#/p/' + q.i + '" title="' + q.d.toFixed(1) + '">' + q.n + '</a>').join('')}</div>
+            <div class="row" style="gap:4px">${paper.map((q) => '<a class="btn sm' + (q.i === p.i ? ' on' : '') + '" href="#/p/' + q.i + '" title="Difficulty ' + q.d + '">' + q.n + '</a>').join('')}</div>
           </div>
         </aside>
       </div>`;
@@ -524,10 +521,10 @@
     const g = new Set(p.g || []);
     const scored = [];
     for (const q of App.P) {
-      if (q.i === p.i || q.t !== p.t || !visible(q) || Math.abs(q.d - p.d) > 0.6) continue;
+      if (q.i === p.i || q.t !== p.t || !visible(q) || Math.abs(q.d - p.d) > 2) continue;
       const shared = (q.g || []).filter((x) => g.has(x)).length;
       if (!shared) continue;
-      scored.push([shared * 2 - Math.abs(q.d - p.d) + Math.random() * 0.8 - (App.att(q.i) && App.att(q.i).s === 'c' ? 2 : 0), q]);
+      scored.push([shared * 2 - Math.abs(q.d - p.d) / 3 + Math.random() * 0.8 - (App.att(q.i) && App.att(q.i).s === 'c' ? 2 : 0), q]);
     }
     return scored.sort((a, b) => b[0] - a[0]).slice(0, 6).map((x) => x[1]);
   }
@@ -537,8 +534,8 @@
     const P = App.P.filter(visible);
     const html = Object.keys(App.TOPICS).map((t) => {
       const inT = P.filter((p) => p.t === t);
-      const hist = new Array(9).fill(0);
-      inT.forEach((p) => { hist[Math.min(8, Math.max(0, Math.floor(p.d - 1)))]++; });
+      const hist = new Array(App.DMAX).fill(0);
+      inT.forEach((p) => { hist[p.d - 1]++; });
       const mx = Math.max(1, ...hist);
       const subs = App.TAGS.map((g, i) => ({ g, i })).filter(({ g }) => g.topic === t).map(({ g, i }) => {
         const n = P.filter((p) => (p.g || []).includes(i)).length;
@@ -552,7 +549,7 @@
       return '<div class="card topic-card topic-' + t + '"><h2><span class="dot"></span>' + esc(App.TOPICS[t]) + '</h2>' +
         '<div class="row"><a class="btn sm primary" href="#/browse?t=' + t + '">All ' + inT.length.toLocaleString() + ' problems</a>' +
         '<a class="btn sm" href="#/practice?t=' + t + '">Practise</a><span class="muted" style="font-size:13px">' + solved + ' solved</span></div>' +
-        '<div class="mini-bars" title="Problems by difficulty 1–10">' + hist.map((h, i) => '<span title="' + (i + 1) + '–' + (i + 2) + ': ' + h + '" style="height:' + (100 * h / mx).toFixed(0) + '%"></span>').join('') + '</div>' +
+        '<div class="mini-bars" title="Problems by difficulty 1–18">' + hist.map((h, i) => '<span title="' + (i + 1) + ': ' + h + '" style="height:' + (100 * h / mx).toFixed(0) + '%"></span>').join('') + '</div>' +
         '<div class="hint" style="display:flex;justify-content:space-between"><span>easier</span><span>harder</span></div>' +
         '<div class="sub-list" style="margin-top:10px">' + subs + '</div></div>';
     }).join('');
@@ -632,7 +629,8 @@
       <h2>How topics are assigned</h2>
       <p>If a round covers a single subject (e.g. "HMMT Geometry" or "PUMaC Number Theory A"), that is the problem's topic. For mixed rounds (AIME, guts, team, general, HK) a text classifier picks the topic. It was trained on the single-subject rounds plus the labelled Omni-MATH set (${m.classifier.train_size.toLocaleString()} examples, about ${(m.classifier.cv_accuracy * 100).toFixed(0)}% cross-validated accuracy). For two-subject rounds such as "Algebra & Number Theory", the classifier only chooses between those two. After that, every problem's topic and 1–3 sub-topics were checked by hand. A problem can be filed under its true subject even when the round says otherwise (e.g. a number theory problem in an algebra test), and sub-topics may come from another subject (a probability problem set on a grid gets both tags).</p>
       <h2>How difficulty is rated</h2>
-      <p>The 1–10 scale is anchored to AIME problem numbers: AIME #1 ≈ 3, #8 ≈ 4.5, #12 ≈ 5.5, #15 ≈ 6.5. AIMEs before 1994 are rated a little lower. Every other round is mapped onto the same scale using where the problem sits in its round (problems get harder in order) and how hard that round is overall. For example, an HMMT February subject test runs about 4 → 7.5, PUMaC A about 3.5 → 6.5, PUMaC B and BMT/SMT subject tests about 2 → 5. For HMMT problems that Omni-MATH also rates, the two estimates are blended. These are estimates, so treat ±0.5 as noise.</p>
+      <p>The scale comes from the book <a href="#/book">Three Digits</a>. A problem rated 1 to 15 would fit at that number on a modern AIME (2015–2026), and 16 to 18 are olympiad problems. The badges show it as the book does: one dot for 1–3, up to five dots for 13–15, and a star for olympiad problems. A problem's original number can mislead, because older AIMEs were easier at the end: #13–15 from the 1980s and 1990s are on average like a modern #8–10.</p>
+      <p>${App.P.filter((p) => p.db).length.toLocaleString()} ratings are the book's own: every AIME problem, and ${App.P.filter((p) => p.db && p.c !== 'AIME').length} from HMMT, PUMaC and SMT. The rest are estimates from where the problem sits in its round and how hard that round is, fitted to the book's ratings. On the problems the book rates, 4 out of 5 estimates are within 2 of its rating. Each problem page says which kind it has.</p>
       <h2>Caveats</h2>
       <ul>
         <li>Problem boundaries in PDFs were found automatically. A few problems may be clipped or carry a stray header. The original PDF is always linked.</li>

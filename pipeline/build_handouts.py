@@ -17,7 +17,7 @@ from common import ROOT, SITE_DATA
 from taxonomy import SUBTOPICS, normalize
 
 SRC = ROOT / "pipeline" / "handouts"
-TIERS = [("warm", "Warm-up", 0.0, 3.8), ("core", "Core AIME", 3.8, 5.2), ("chal", "Challenge", 5.2, 10.0)]
+TIERS = [("warm", "Warm-up", 1, 5), ("core", "Core AIME", 6, 10), ("chal", "Challenge", 11, 18)]   # difficulty, both ends included
 PER_TIER = 4
 
 
@@ -151,7 +151,7 @@ def pick_practice(problems, tag_idx: int, topic: str, name: str, pattern: str):
     total = sum(1 for c in cands if c[2])
     chosen = {}
     for key, _, lo, hi in TIERS:
-        tier = sorted((c for c in cands if lo <= c[3]["d"] < hi), key=lambda c: -c[0])
+        tier = sorted((c for c in cands if lo <= c[3]["d"] <= hi), key=lambda c: -c[0])
         picks, papers, per_contest = [], set(), Counter()
 
         def take(pool, cap):

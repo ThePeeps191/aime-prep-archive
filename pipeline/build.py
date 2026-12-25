@@ -8,7 +8,6 @@ Outputs (site/data):
 from __future__ import annotations
 
 import json
-import math
 import re
 from pathlib import Path
 from collections import Counter, defaultdict
@@ -19,6 +18,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.model_selection import cross_val_score
 
+from book_ratings import book_ratings
 from common import HF, SITE_DATA, WORK, read_json
 from latex_fix import repair
 from taxonomy import ESTIMATION_RE, PROOF_RE, SUBTOPICS, TOPICS, keyword_hits, normalize, round_topics, subtopics
@@ -43,8 +43,6 @@ CONTESTS = {
     "MPfG": {"name": "Math Prize for Girls", "full": "Math Prize for Girls (Advantage Testing Foundation)",
              "blurb": "20 short-answer problems in 2.5 hours, from AMC 10 level up to late AIME."},
 }
-
-AIME_CURVE = [3.0, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0, 5.25, 5.5, 5.75, 6.0, 6.5]
 
 
 # Checked by hand against the official papers: {"answers": {id: LaTeX or null}, "figs": {id: [path]},
@@ -135,7 +133,6 @@ def match_omni(recs: list[dict]) -> int:
                 continue
             r, o = pool[pi], omni[oi]
             r["latex"] = o["problem"].strip()
-            r["omni_difficulty"] = o.get("difficulty")
             r["omni_domain"] = (o.get("domain") or [""])[0]
             if o.get("answer"):
                 r["answer_latex"] = str(o["answer"]).strip()
@@ -209,6 +206,7 @@ def classify(recs: list[dict]) -> dict:
 
 # ------------------------------------------------------------- difficulty
 def profile(r: dict) -> tuple[float, float]:
+    """How hard a round runs, first problem to last, on a rough 1-10 scale of its own (see BOOK_CURVE)."""
     c, rnd, y = r["contest"], r["round"].lower(), r["year"]
     tb = "tiebreaker" in rnd
     if tb:
@@ -254,28 +252,33 @@ def profile(r: dict) -> tuple[float, float]:
     return (2.5, 5.5)
 
 
-def assign_difficulty(recs: list[dict]) -> None:
+# From a round's position scale (profile) to the book's 1-18, fitted to the 222 problems from HMMT, PUMaC and SMT that
+# the book rates. It lands within 2 of the book on 80% of them. The low end, where the book has few problems, is set so
+# that the easiest openers get 1. Omni-MATH's own rating did not improve the fit, so it isn't used.
+BOOK_CURVE = ([1.5, 4.5, 7.5], [1.0, 8.5, 13.75])
+
+
+def assign_difficulty(recs: list[dict]) -> int:
+    """The book's rating where it has one, otherwise an estimate on the same scale. Returns how many the book rates."""
+    rated = book_ratings()
     by_paper = defaultdict(list)
     for r in recs:
         by_paper[r["paper"]].append(r)
-    for paper, rs in by_paper.items():
+    for rs in by_paper.values():
         rs.sort(key=lambda r: r["n"])
-        regular = [r for r in rs if not r.get("estimation")]
-        N = len(regular)
-        for k, r in enumerate(regular):
-            if r["contest"] == "AIME":
-                d = AIME_CURVE[min(14, r["n"] - 1)]
-                d += -0.5 if r["year"] <= 1993 else (-0.25 if r["year"] <= 2005 else 0)
-            else:
-                lo, hi = profile(r)
-                frac = k / max(1, N - 1)
-                d = lo + (hi - lo) * frac ** 0.9
-            if r.get("omni_difficulty"):
-                d = 0.75 * d + 0.25 * float(r["omni_difficulty"])
-            r["difficulty"] = round(min(9.5, max(1.0, d)), 1)
+        last = sum(1 for r in rs if not r.get("estimation")) - 1
+        k = 0
         for r in rs:
             if r.get("estimation"):
-                r["difficulty"] = 5.5 if r["contest"] == "HMMT" else 4.5
+                pos = 5.5 if r["contest"] == "HMMT" else 4.5
+            else:
+                lo, hi = profile(r)
+                pos = lo + (hi - lo) * (k / max(1, last)) ** 0.9
+                k += 1
+            r["difficulty"] = r["n"] if r["contest"] == "AIME" else round(float(np.interp(pos, *BOOK_CURVE)))
+            if r["id"] in rated:
+                r["difficulty"], r["book_rated"] = rated[r["id"]], True
+    return sum(1 for r in recs if r.get("book_rated"))
 
 
 # --------------------------------------------------------------- answers
@@ -521,7 +524,7 @@ def main():
         r["estimation"] = bool(ESTIMATION_RE.search(txt)) and r["contest"] != "AIME"
     stats = classify(recs)
     print("classifier:", stats, "| keyword overrides:", sum(1 for r in recs if r.get("topic_by_keywords")))
-    assign_difficulty(recs)
+    print("difficulty from the book:", assign_difficulty(recs))
     print("duplicates removed:", dedupe(recs))
     for r in recs:
         r["tags"] = subtopics(r.get("latex") or r.get("plain") or "", r["topic"], r.get("round_codes"))
@@ -545,6 +548,8 @@ def main():
             p["m"] = r["img"]
         if r.get("figs"):
             p["fg"] = r["figs"]
+        if r.get("book_rated"):
+            p["db"] = 1                # rated in the book; the others are estimates
         p.update(answer_fields(r))
         if r.get("pts"):
             p["pt"] = r["pts"]
@@ -594,7 +599,7 @@ def main():
             f"window.PREP_SOL = window.PREP_SOL || {{}}; Object.assign(window.PREP_SOL, {body});\n", encoding="utf-8")
     print(f"wrote {len(problems)} problems ({len(js) / 1e6:.1f} MB); solutions for {sum(len(v) for v in sols.values())}")
     print("topics:", Counter(r["topic"] for r in recs))
-    print("difficulty:", sorted(Counter(math.floor(r["difficulty"]) for r in recs).items()))
+    print("difficulty:", sorted(Counter(r["difficulty"] for r in recs).items()))
     print("with answers:", sum(1 for p in problems if p.get("a")), " aime-format:", sum(1 for p in problems if p.get("af")))
 
 

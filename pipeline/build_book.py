@@ -27,6 +27,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import book_ratings
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data/raw/three_digits/v2"
 OUT = ROOT / "site/data/book"
@@ -110,8 +112,9 @@ def strip_comments(t: str) -> str:
 
 
 def site_id(book_id: str) -> str | None:
-    m = re.fullmatch(r"(\d{4})(?:-(I{1,2}))?-(\d\d)", book_id)
-    return m and f"aime-{m[1]}-" + (f"{m[2].lower()}-" if m[2] else "") + str(int(m[3]))
+    """The archive's id, for AIME problems only."""
+    i = book_ratings.site_id(book_id)
+    return i if i.startswith("aime-") else None
 
 
 def group_end(s: str, i: int, op="{", cl="}") -> int:

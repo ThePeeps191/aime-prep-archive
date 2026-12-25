@@ -47,31 +47,44 @@
   App.byId = byId;
   App.byPaper = byPaper;
 
-  App.AIME_CURVE = [3.0, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0, 5.25, 5.5, 5.75, 6.0, 6.5];
+  // Difficulty is the scale of the book Three Digits: 1-15 = the place a problem would have on a modern AIME
+  // (2015-2026), 16-18 = olympiad problems. p.db marks the book's own ratings; the others are estimates.
+  App.DMAX = 18;
+  App.AIME_CURVE = [1.8, 2.3, 3.2, 3.8, 5.0, 5.3, 6.0, 6.8, 7.4, 8.4, 9.1, 9.6, 10.9, 11.5, 12.9];   // mean rating of #1 ... #15, 2015-2026
   App.BANDS = [
-    { max: 2.5, key: 1, name: 'Intro', desc: 'AMC 10 early/middle' },
-    { max: 3.5, key: 2, name: 'Warm-up AIME', desc: 'AMC 12 late, AIME #1–3' },
-    { max: 4.5, key: 3, name: 'Early AIME', desc: 'AIME #4–8' },
-    { max: 5.5, key: 4, name: 'Mid AIME', desc: 'AIME #9–12' },
-    { max: 6.5, key: 5, name: 'Late AIME', desc: 'AIME #13–15' },
-    { max: 99, key: 6, name: 'Olympiad-level', desc: 'Harder than AIME #15' },
+    { lo: 1, hi: 3, key: 1, name: 'AIME #1–3', desc: 'Most qualifiers solve these' },
+    { lo: 4, hi: 6, key: 2, name: 'AIME #4–6', desc: 'The median qualifier gets most' },
+    { lo: 7, hi: 9, key: 3, name: 'AIME #7–9', desc: 'The step from a 6 to a 10' },
+    { lo: 10, hi: 12, key: 4, name: 'AIME #10–12', desc: 'The step from a 10 to a 13' },
+    { lo: 13, hi: 15, key: 5, name: 'AIME #13–15', desc: 'The hardest AIME problems' },
+    { lo: 16, hi: 18, key: 6, name: 'Olympiad', desc: 'USAJMO and USAMO level' },
   ];
-  App.band = (d) => App.BANDS.find((b) => d < b.max) || App.BANDS[5];
-  App.aimeEquiv = (d) => {
-    let best = 1;
-    let bd = 99;
-    App.AIME_CURVE.forEach((v, i) => {
-      if (Math.abs(v - d) < bd) { bd = Math.abs(v - d); best = i + 1; }
+  App.band = (d) => App.BANDS.find((b) => Math.round(d) <= b.hi) || App.BANDS[5];
+  App.aimeEquiv = (d) => (Math.round(d) > 15 ? 'olympiad level' : 'like a modern AIME #' + Math.max(1, Math.round(d)));
+  App.fmtLevel = (v) => String(Math.round(v * 10) / 10);
+
+  // Levels and ranges saved before December 2026 are on the old 1-10 scale
+  const OLD = [[1, 1], [2.5, 1], [3, 2], [4.5, 8], [5.5, 12], [6.5, 15], [10, 18]];
+  const convert = (d) => {
+    d = Math.min(10, d);
+    const k = Math.max(1, OLD.findIndex((q) => d <= q[0]));
+    const [x0, y0] = OLD[k - 1], [x1, y1] = OLD[k];
+    return Math.round(Math.min(18, Math.max(1, y0 + (y1 - y0) * (d - x0) / (x1 - x0))));
+  };
+  App.upgradeScale = function (o) {
+    if (o.scale === 18) return o;
+    [o, o.practice, o.opts].forEach((q) => {
+      if (q) ['level', 'level0', 'd0', 'd1'].forEach((k) => { if (typeof q[k] === 'number') q[k] = convert(q[k]); });
     });
-    if (d < 2.75) return 'below AIME #1';
-    if (d > 7) return 'beyond AIME #15';
-    return '≈ AIME #' + best;
+    if (o.mock && o.mock.curve) o.mock.curve = { '-0.75': -2, 0.5: 1.5, 1: 3 }[o.mock.curve] || 0;
+    o.scale = 18;
+    return o;
   };
 
   // ------------------------------------------------------------ store
   const KEY = 'aimeprep.v1';
   function emptyState() {
-    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system' }, activity: {}, deleted: { tests: {}, attempts: {} } };
+    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system', scale: 18 }, activity: {}, deleted: { tests: {}, attempts: {} } };
   }
   let state;
   try {
@@ -79,7 +92,7 @@
   } catch (e) {
     state = emptyState();
   }
-  state.settings = Object.assign(emptyState().settings, state.settings || {});
+  state.settings = Object.assign(emptyState().settings, App.upgradeScale(state.settings || {}));
   let saveTimer = null;
   App.state = state;
   App.saveLocal = function () {
@@ -264,14 +277,14 @@
   App.shortTitle = (p) => (p.c === 'AIME' ? p.y + ' ' + p.r : App.contestName(p.c) + ' ' + p.y + (App.singleRound(p.c) ? '' : ' ' + p.r)) + ' #' + p.n;
 
   App.pips = function (key) {
+    if (key > 5) return '<span class="pips" aria-hidden="true">★</span>';
     let h = '<span class="pips" aria-hidden="true">';
-    for (let i = 1; i <= 6; i++) h += '<i' + (i <= key ? ' class="on"' : '') + '></i>';
+    for (let i = 1; i <= 5; i++) h += '<i' + (i <= key ? ' class="on"' : '') + '></i>';
     return h + '</span>';
   };
-  App.diffBadge = function (d, withLabel) {
-    const b = App.band(d);
-    return '<span class="diff" title="Difficulty ' + d.toFixed(1) + ' / 10: ' + b.name + ' (' + App.aimeEquiv(d) + ')">' + App.pips(b.key) +
-      d.toFixed(1) + (withLabel ? ' <span class="lbl">' + b.name + '</span>' : '') + '</span>';
+  App.diffBadge = function (p, withLabel) {
+    return '<span class="diff" title="Difficulty ' + p.d + ' of ' + App.DMAX + ', ' + App.aimeEquiv(p.d) + (p.db ? ' (rated in Three Digits)' : ' (estimate)') + '">' +
+      App.pips(App.band(p.d).key) + p.d + (withLabel ? ' <span class="lbl">' + App.aimeEquiv(p.d) + '</span>' : '') + '</span>';
   };
   App.topicChip = (t) => '<span class="chip topic topic-' + t + '">' + App.esc(D.topics[t]) + '</span>';
   App.statusPill = function (id) {
@@ -475,7 +488,7 @@
     return p._s;
   }
   App.defaultFilters = () => ({
-    q: '', c: [], t: [], g: [], d0: 1, d1: 10, y0: '', y1: '', st: 'all', ans: false, af: false,
+    q: '', c: [], t: [], g: [], d0: 1, d1: App.DMAX, y0: '', y1: '', st: 'all', ans: false, af: false,
     sort: 'default', page: 1,
   });
   App.filterProblems = function (f) {

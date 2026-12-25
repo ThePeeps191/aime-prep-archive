@@ -56,7 +56,7 @@
             <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">"Other contests" uses HMMT/PUMaC/CMIMC/BMT/SMT/HK problems whose official answer is an integer from 0 to 999.</span>
           </div>
           <div class="field"><span>Difficulty</span>
-            <div class="seg" id="curve"><button data-v="-0.75">Easier</button><button data-v="0">Real AIME curve</button><button data-v="0.5">Harder</button><button data-v="1">Brutal</button></div>
+            <div class="seg" id="curve"><button data-v="-2">Easier</button><button data-v="0">Real AIME curve</button><button data-v="1.5">Harder</button><button data-v="3">Brutal</button></div>
           </div>
           <div class="field" id="yearsBox"><span>AIME years to draw from</span>
             <div class="range-row"><input type="number" id="y0" min="${aimeYears[0]}" max="${aimeYears[1]}" value="${s.y0}"><input type="number" id="y1" min="${aimeYears[0]}" max="${aimeYears[1]}" value="${s.y1}"></div>
@@ -70,7 +70,7 @@
         </div>
         <div class="card">
           <h2>How it's built</h2>
-          <p>Slot <i>k</i> gets a problem whose rated difficulty is close to that of AIME problem <i>k</i>, shifted by your setting. The scale runs from about 3.0 for #1 to 6.5 for #15.</p>
+          <p>Slot <i>k</i> gets a problem rated about as hard as #<i>k</i> on the AIMEs from 2015 to 2026, shifted by your setting. Those average 2 for #1, 7 for #8 and 13 for #15.</p>
           <p>Answers are checked automatically. When time runs out the test submits itself. Results feed your progress stats, and you can review each problem afterwards.</p>
           <h3 style="margin-top:16px">Recent mocks</h3>
           ${recentTests('mock')}
@@ -127,7 +127,7 @@
     for (let k = 0; k < 15; k++) {
       const target = App.AIME_CURVE[k] + o.curve;
       let cands = [];
-      for (const w of [0.3, 0.5, 0.8, 1.2, 2]) {
+      for (const w of [1, 1.5, 2.5, 4, 6]) {
         cands = pool.filter((p) => !used.has(p.i) && Math.abs(p.d - target) <= w && (usedPapers[p.q] || 0) < 2);
         if (o.balance) {
           const open = cands.filter((p) => topicCount[p.t] < quota[p.t]);
@@ -198,7 +198,7 @@
           <section>
             <div class="card">
               <div class="row"><h2 style="margin:0">Problem ${k + 1} <span class="muted" style="font-weight:500;font-size:14px">${part ? (at + 1) + ' of ' + order.length + ' in Part ' + (t.part + 1) : 'of ' + t.ids.length}</span></h2>
-                <span class="spacer"></span>${isMock ? '' : App.diffBadge(p.d)}<button class="btn sm ghost" id="flag">${t.flags[p.i] ? '⚑ Flagged' : '⚐ Flag'}</button></div>
+                <span class="spacer"></span>${isMock ? '' : App.diffBadge(p)}<button class="btn sm ghost" id="flag">${t.flags[p.i] ? '⚑ Flagged' : '⚐ Flag'}</button></div>
               ${isMock ? '' : '<div class="hint" style="margin:4px 0 0">' + esc(App.title(p)) + '</div>'}
               <div style="margin-top:14px" id="stmt">${App.statementHTML(p, p.x && !p.m ? 'text' : 'orig')}</div>
             </div>
@@ -325,7 +325,7 @@
         r === 'u' ? '<span class="status-pill st-r">Check</span> <button class="btn sm" data-self="c" data-id="' + id + '">Mine was right</button> <button class="btn sm" data-self="w" data-id="' + id + '">Wrong</button>' :
           '<span class="status-pill st-v">' + (t.kind === 'practice' ? 'Skipped' : 'Blank') + '</span>';
       const off = p.ai && !p.af ? App.imgTag(p.ai, 'stmt-img ans', 'Official answer') : App.answerHTML(p.a || '');
-      return '<tr><td class="num">' + (i + 1) + '</td><td><a href="#/p/' + id + '">' + esc(App.shortTitle(p)) + '</a></td><td>' + App.topicChip(p.t) + '</td><td>' + App.diffBadge(p.d) +
+      return '<tr><td class="num">' + (i + 1) + '</td><td><a href="#/p/' + id + '">' + esc(App.shortTitle(p)) + '</a></td><td>' + App.topicChip(p.t) + '</td><td>' + App.diffBadge(p) +
         '</td><td><code>' + esc(t.answers[id] || '') + '</code></td><td>' + off + '</td><td>' + verdict + '</td></tr>';
     }).join('');
     const byTopic = {};

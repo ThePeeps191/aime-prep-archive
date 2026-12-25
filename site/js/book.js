@@ -35,8 +35,6 @@
   // hosted, figures come out of the image packs (App.hydrateImages)
   const figs = (h) => (App.HOSTED ? h.replace(/ src="(img\/book\/[^"]+)"/g, ' data-pimg="$1"') : h);
   const chapterOf = (item) => +item[0].split('.')[0];
-  const pips = (k) => (k ? '<span class="bk-pips" title="Difficulty in the book: ' + k + ' of 5" role="img" aria-label="Difficulty ' + k + ' of 5">' +
-    '●'.repeat(k) + '<i>' + '●'.repeat(5 - k) + '</i></span>' : '');
   const solved = (ids) => ids.filter((id) => (App.att(id) || {}).s === 'c').length;
   // KaTeX breaks inline formulas only between operators; a piece wider than its line scrolls by itself
   function fit(root) {
@@ -112,7 +110,7 @@
         const id = box.dataset.p, p = App.byId.get(id), item = B.items[id];
         if (!p) return;
         ids.push(id);
-        box.innerHTML = '<div class="bk-pnum"><b>' + item[0] + '</b>' + pips(item[2]) + '</div>' + V.card(p, true);
+        box.innerHTML = '<div class="bk-pnum"><b>' + item[0] + '</b></div>' + V.card(p, true);
       });
       $$('.bk-src a[data-p]', el).forEach((a) => {
         const pill = App.statusPill(a.dataset.p);
@@ -140,7 +138,7 @@
       if (!item || !box.isConnected) return;
       const n = chapterOf(item), total = item[3];
       const kind = { e: 'Example', w: 'Problem', p: 'Problem' }[item[1]];
-      box.innerHTML = '<div class="card bk-card"><div class="row"><h3>' + esc(B.title) + '</h3>' + pips(item[2]) + '<span class="spacer"></span>' +
+      box.innerHTML = '<div class="card bk-card"><div class="row"><h3>' + esc(B.title) + '</h3><span class="spacer"></span>' +
         (total ? '<button class="btn sm" data-hint>Show a hint</button>' : '') + '<button class="btn sm" data-sol>Show the book\'s solution</button></div>' +
         '<p class="hint"><a href="#/book/' + n + '/' + item[0] + '">' + kind + ' ' + item[0] + '</a> in Chapter ' + n + ', <a href="#/book/' + n + '">' + B.ch[n].title + '</a>' +
         (item[1] === 'w' ? '. The chapter walks through it step by step.' : '') + '</p>' +

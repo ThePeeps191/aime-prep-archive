@@ -155,11 +155,9 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .chip.topic::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tc); flex: none; }
 .diff { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .diff .lbl { font-weight: 500; color: var(--fg-3); }
-/* difficulty is ordinal: a neutral pip meter (6 bands), no hue */
-.pips { display: inline-flex; gap: 2px; align-items: flex-end; height: 11px; }
-.pips i { width: 3px; border-radius: 1px; background: var(--border-strong); opacity: .55; }
-.pips i:nth-child(1) { height: 4px; } .pips i:nth-child(2) { height: 5.5px; } .pips i:nth-child(3) { height: 7px; }
-.pips i:nth-child(4) { height: 8.5px; } .pips i:nth-child(5) { height: 10px; } .pips i:nth-child(6) { height: 11px; }
+/* difficulty as in Three Digits: one to five dots, or a star for olympiad problems. No hue */
+.pips { display: inline-flex; gap: 2px; align-items: center; height: 11px; color: var(--fg-2); }
+.pips i { width: 5px; height: 5px; border-radius: 50%; background: var(--border-strong); opacity: .7; }
 .pips i.on { background: var(--fg-2); opacity: 1; }
 .status-pill { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
 .st-c { background: var(--good-soft); color: var(--good); }
@@ -184,7 +182,7 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .contest-card .blurb { font-size: 13.5px; color: var(--fg-2); }
 .scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .scale-step { border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); padding: 10px; font-size: 13px; }
-.scale-step .pips { height: 16px; margin-bottom: 6px; } .scale-step .pips i { width: 5px; }
+.scale-step .pips { height: 16px; margin-bottom: 6px; } .scale-step .pips i { width: 7px; height: 7px; }
 .scale-step b { display: block; font-size: 13.5px; }
 
 /* ---------- browse ---------- */

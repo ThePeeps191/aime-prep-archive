@@ -150,7 +150,7 @@
   });
   applyTheme();
 
-  document.getElementById('randomBtn').addEventListener('click', () => App.randomAtLevel(App.state.settings.level || 4.5));
+  document.getElementById('randomBtn').addEventListener('click', () => App.randomAtLevel(App.state.settings.level || 7));
   const navToggle = document.getElementById('navToggle');
   navToggle.addEventListener('click', () => {
     const nav = document.getElementById('nav');
@@ -165,7 +165,7 @@
     if (e.key === 'g') { gPressed = Date.now(); return; }
     if (Date.now() - gPressed < 800) {
       gPressed = 0;
-      if (e.key === 'r') return App.randomAtLevel(App.state.settings.level || 4.5);
+      if (e.key === 'r') return App.randomAtLevel(App.state.settings.level || 7);
       if (e.key === 'b') { App.navigate('/browse'); return; }
       if (e.key === 'h') { App.navigate('/'); return; }
     }
