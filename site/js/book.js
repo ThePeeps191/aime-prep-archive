@@ -130,7 +130,7 @@
     return false;
   };
 
-  // ================================================================ on an AIME problem page
+  // ================================================================ on an AIME problem page and in Practice
   // onReveal() is called when the solution is shown; reading a hint is not giving up
   App.bookCard = function (box, p, onReveal) {
     App.loadBook().then((B) => {
@@ -140,7 +140,8 @@
       const kind = { e: 'Example', w: 'Problem', p: 'Problem' }[item[1]];
       box.innerHTML = '<div class="card bk-card"><div class="row"><h3>' + esc(B.title) + '</h3><span class="spacer"></span>' +
         (total ? '<button class="btn sm" data-hint>Show a hint</button>' : '') + '<button class="btn sm" data-sol>Show the book\'s solution</button></div>' +
-        '<p class="hint"><a href="#/book/' + n + '/' + item[0] + '">' + kind + ' ' + item[0] + '</a> in Chapter ' + n + ', <a href="#/book/' + n + '">' + B.ch[n].title + '</a>' +
+        '<p class="hint bk-give">Opening the solution before you answer counts as giving up.</p>' +
+        '<p class="hint bk-where"><a href="#/book/' + n + '/' + item[0] + '">' + kind + ' ' + item[0] + '</a> in Chapter ' + n + ', <a href="#/book/' + n + '">' + B.ch[n].title + '</a>' +
         (item[1] === 'w' ? '. The chapter walks through it step by step.' : '') + '</p>' +
         '<ol class="bk-hints bk-text"></ol><div class="bk-text" data-out></div></div>';
       render(box, B);

@@ -61,6 +61,12 @@ export function clean(body) {
   return out;
 }
 
+// the stored text -> progress
+export function parse(raw) {
+  if (!raw) return emptyProgress();
+  try { return clean(JSON.parse(raw)); } catch (e) { return emptyProgress(); }
+}
+
 // result logs h = [[time, 'c' | 'w' | 'r', answer?], ...]: union, oldest first, last HIST_MAX kept
 export function mergeHist(x, y) {
   const seen = new Map();

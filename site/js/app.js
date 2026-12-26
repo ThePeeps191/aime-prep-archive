@@ -31,6 +31,8 @@
     }],
     [/^\/progress$/, () => App.views.progress(appEl), 'progress'],
     [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.views.history(appEl, m[1]), 'history'],
+    [/^\/leaderboard$/, () => App.views.leaderboard(appEl), 'leaderboard'],
+    [/^\/profile\/([a-z0-9._-]+)$/i, (m) => App.views.profile(appEl, m[1]), 'leaderboard'],
     [/^\/about$/, () => App.views.about(appEl), 'about'],
   ];
 
@@ -55,6 +57,7 @@
     if (head === 'book') return parts.filter(Boolean).join('-');      // book, book-5, book-5-5.12
     if (head === 'papers') return parts[1] ? 'papers-' + parts[1] : 'papers';
     if (head === 'history') return parts[1] ? 'history-' + parts[1] : 'history';      // history-2026-01-31
+    if (head === 'profile') return 'profile-' + (parts[1] || '');
     return head;
   }
   function fromPlain(h) {
@@ -68,6 +71,7 @@
     if ((m = h.match(/^book-(\d+)(?:-(.+))?$/))) return '/book/' + m[1] + (m[2] ? '/' + m[2] : '');
     if ((m = h.match(/^papers-(.+)$/))) return '/papers/' + m[1];
     if ((m = h.match(/^history-(.+)$/))) return '/history/' + m[1];
+    if ((m = h.match(/^profile-(.+)$/))) return '/profile/' + m[1];
     if (h === 'browse' || h === 'practice') return '/' + h + (memo[h] ? '?' + memo[h] : '');
     return '/' + h;
   }
@@ -129,6 +133,10 @@
     App.navigate(a.getAttribute('href').slice(1));
   });
 
+  if (App.HOSTED || !App.views.leaderboard || !/^https?:$/.test(location.protocol)) {     // needs the server
+    const lb = document.querySelector('[data-nav="leaderboard"]');
+    if (lb) lb.remove();
+  }
   if (!App.HANDOUTS) {
     const hoLink = document.querySelector('[data-nav="handouts"]');
     if (hoLink) hoLink.remove();

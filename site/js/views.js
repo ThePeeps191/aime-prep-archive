@@ -644,6 +644,7 @@
       <p><kbd>←</kbd>/<kbd>→</kbd> previous/next problem in the current list · <kbd>a</kbd> focus answer box · <kbd>s</kbd> star · <kbd>g</kbd> then <kbd>r</kbd> random problem at your level. In Practice: <kbd>Enter</kbd> checks your answer, then <kbd>Enter</kbd> or <kbd>n</kbd> moves to the next problem.</p>
       <h2>Your data</h2>
       <p>${esc(App.sync ? App.sync.text() : 'Saved in this browser only.')} Use <a href="#/progress">Progress → Export</a> to back it up or move it to another computer.</p>
+      <p>Everyone signed in here can see your username, results and test scores on the <a href="#/leaderboard">leaderboard</a> and your profile. Your notes, stars and typed answers stay private.</p>
     </div>`;
   };
 })();

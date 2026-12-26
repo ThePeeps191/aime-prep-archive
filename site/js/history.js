@@ -14,16 +14,18 @@
   const f = { day: '', code: '', q: '', shown: PAGE };      // kept while you move around the site
 
   // -> [{ time (0 = unknown), code, id, p, ans, test }], newest first
-  App.submissions = function () {
-    const cleared = App.deletions().attempts;
-    const tests = App.state.tests.filter((t) => t.finished);
+  // st: someone else's progress (their profile); your own when left out
+  App.submissions = function (st) {
+    const cleared = st ? st.deleted.attempts : App.deletions().attempts;
+    st = st || App.state;
+    const tests = st.tests.filter((t) => t.finished);
     const byProblem = new Map();
     tests.forEach((t) => t.ids.forEach((id) => { if (!byProblem.has(id)) byProblem.set(id, []); byProblem.get(id).push(t); }));
     // practice answers are logged as you go; a test logs all of them when it is submitted
     const within = (t, time) => time >= (t.kind === 'practice' ? t.created : t.finished) - 1000 && time <= t.finished + 5000;
     const rows = [];
     const covered = new Set();
-    for (const [id, a] of Object.entries(App.state.attempts)) {
+    for (const [id, a] of Object.entries(st.attempts)) {
       const p = App.byId.get(id);
       if (!p) continue;
       const h = Array.isArray(a.h) ? a.h : [];

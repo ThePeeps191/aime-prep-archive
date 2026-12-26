@@ -42,7 +42,8 @@ tagged as proofs. Problems that a contest reused across rounds
   missed result (its time is kept in `rv`); opening the answer or a solution never does.
 - **Practice**: endless mode, one problem after another. Pick topics, sub-topics, contests and a difficulty
   range, then check each answer and press Enter for the next. "Adapt to me" raises the target difficulty by 1
-  after a first-try solve and lowers it by 1 after a miss. You can retry a wrong answer, give up, or skip. The live
+  after a first-try solve and lowers it by 1 after a miss. You can retry a wrong answer, give up, or skip. AIME problems
+  have the hints and solution from *Three Digits*; opening the solution before answering counts as giving up. The live
   session survives a reload. Ending it saves it with per-problem results under Progress → Tests.
   Practice replaced the old Topic drill: `#drill` links open Practice with the same topic or sub-topic selected,
   and drill results saved earlier still open from Progress. Code: `site/js/practice.js`.
@@ -68,6 +69,10 @@ tagged as proofs. Problems that a contest reused across rounds
   on its problems stay.
 - **History**: every answer you submitted or looked up, newest first, with the time, what you typed, the result and the test or
   session it belongs to. Filter by result or search by problem. Code: `site/js/history.js`.
+- **Leaderboard and profiles**: everyone with an account, ranked by problems solved, AIME problems solved, solves in the last 7
+  days, accuracy or best AIME-format test. Each name opens a profile with the Progress charts, test scores and recent
+  results. Any signed-in user can see them; notes, stars, typed answers and unfinished tests are never sent. Code:
+  `site/js/people.js`, `site/api/people.js`, `site/lib/people.js`.
 - Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
 
 ## Difficulty scale (1–18)

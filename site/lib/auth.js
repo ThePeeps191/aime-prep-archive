@@ -88,6 +88,23 @@ async function getAccount(cfg, name) {
   return null;
 }
 
+// names of everyone who has an account
+export async function listAccounts(cfg) {
+  const names = new Set();
+  let cursor = '0';
+  do {
+    const [next, keys] = await redis(cfg, ['SCAN', cursor, 'MATCH', userKey('*'), 'COUNT', 1000]);
+    keys.forEach((k) => names.add(k.slice(userKey('').length)));
+    cursor = String(next);
+  } while (cursor !== '0');
+  return [...names].filter(validName).sort();
+}
+// -> when the account was made (0 = not recorded), or null when there is none
+export async function accountCreated(cfg, name) {
+  const acct = await getAccount(cfg, name);
+  return acct ? +acct.created || 0 : null;
+}
+
 // -> true if name/password match a stored or built-in account
 export async function checkLogin(env, name, pass) {
   const cfg = redisConfig(env);

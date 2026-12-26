@@ -5,7 +5,7 @@
 // Needs a signed-in session (lib/auth.js) plus the Redis REST credentials (KV_REST_API_URL / KV_REST_API_TOKEN, or
 // UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN). Concurrent saves are safe: see lib/store.js.
 import { sessionUser } from '../lib/auth.js';
-import { clean, merge, replaceWith, emptyProgress } from '../lib/progress.js';
+import { clean, parse, merge, replaceWith } from '../lib/progress.js';
 import { redisConfig, read, save } from '../lib/store.js';
 
 const MAX_BODY = 4 * 1024 * 1024;
@@ -14,11 +14,6 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
-}
-
-function parse(raw) {
-  if (!raw) return emptyProgress();
-  try { return clean(JSON.parse(raw)); } catch (e) { return emptyProgress(); }
 }
 
 async function start(request) {

@@ -24,21 +24,23 @@
     return tip;
   }
 
-  App.views.progress = function (el) {
+  // The numbers and charts of the Progress page and of a profile. st: { attempts, tests, deleted };
+  // mine: it is your own Progress page, so the charts link to Browse and History.
+  App.dashboard = function (st, mine) {
     ensureTip();
-    const att = App.state.attempts;
+    const att = st.attempts;
     const entries = Object.entries(att).filter(([id]) => App.byId.has(id));
     const solved = entries.filter(([, a]) => a.s === 'c');
     const missed = entries.filter(([, a]) => a.s === 'w' || a.s === 'r');
     const tried = solved.length + missed.length;
     const acc = tried ? Math.round((100 * solved.length) / tried) : 0;
     const starred = entries.filter(([, a]) => a.star);
-    const tests = App.state.tests.filter((t) => t.finished);
+    const tests = st.tests.filter((t) => t.finished);
     const mocks = tests.filter((t) => t.kind === 'mock' || (t.kind === 'paper' && t.aimeFormat));
     const best = mocks.reduce((m, t) => Math.max(m, App.tests.scoreOf(t).correct), 0);
     // the History entries per day: { c, w, r }
     const byDay = {};
-    App.submissions().forEach((r) => {
+    (mine ? App.submissions() : App.submissions(st)).forEach((r) => {
       if (!r.time) return;
       const k = App.dayKey(new Date(r.time));
       byDay[k] = byDay[k] || { c: 0, w: 0, r: 0 };
@@ -79,8 +81,8 @@
         const s = step(g.c);
         const ink = s >= 4 ? 'var(--s-ink-hi)' : 'var(--fg)';
         const tipTxt = '<b>' + esc(App.TOPICS[t]) + ' · ' + esc(b.name) + '</b><br>' + g.c + ' solved of ' + g.t + ' attempted<br>' + (avail[t + '|' + b.key] || 0) + ' problems available';
-        heat += '<a class="hc" href="#/browse?t=' + t + '&d0=' + b.lo + '&d1=' + b.hi + '&st=unsolved" data-tip="' + esc(tipTxt) +
-          '" style="background:var(--s' + s + ');color:' + ink + ';text-decoration:none">' + (g.c || (g.t ? '0' : '')) + '</a>';
+        heat += (mine ? '<a class="hc" href="#/browse?t=' + t + '&d0=' + b.lo + '&d1=' + b.hi + '&st=unsolved"' : '<div class="hc"') + ' data-tip="' + esc(tipTxt) +
+          '" style="background:var(--s' + s + ');color:' + ink + ';text-decoration:none">' + (g.c || (g.t ? '0' : '')) + (mine ? '</a>' : '</div>');
       });
     });
     heat += '</div>';
@@ -115,8 +117,21 @@
     const cal = '<div class="cal">' + days.map(([k, n, v]) => {
       if (!n) return '<span data-tip="' + k + ': no answers"></span>';
       const text = k + ': ' + [[v.c, 'right'], [v.w, 'wrong'], [v.r, 'revealed']].filter((x) => x[0]).map((x) => x.join(' ')).join(', ');
-      return '<a href="#/history/' + k + '" data-tip="' + text + '" aria-label="' + text + '" style="background:var(--s' + Math.min(6, 1 + Math.floor((5.999 * n) / maxA)) + ')"></a>';
+      return (mine ? '<a href="#/history/' + k + '"' : '<span role="img"') + ' data-tip="' + text + '" aria-label="' + text + '" style="background:var(--s' + Math.min(6, 1 + Math.floor((5.999 * n) / maxA)) + ')">' + (mine ? '</a>' : '</span>');
     }).join('') + '</div>';
+
+    const kpis = `
+      <div class="grid grid-4">
+        <div class="kpi"><div class="v">${solved.length.toLocaleString()}</div><div class="k">Problems solved</div></div>
+        <div class="kpi"><div class="v">${tried ? acc + '%' : '—'}</div><div class="k">Accuracy (${tried} attempted)</div></div>
+        <div class="kpi"><div class="v">${streak}</div><div class="k">Day streak</div></div>
+        <div class="kpi"><div class="v">${mocks.length ? best + '/15' : '—'}</div><div class="k">Best AIME-format test (${mocks.length})</div></div>
+      </div>`;
+    return { missed, starred, heat, accBars, cal, kpis };
+  };
+
+  App.views.progress = function (el) {
+    const { missed, starred, heat, accBars, cal, kpis } = App.dashboard(App.state, true);
 
     // ------- tests
     const testRows = App.state.tests.slice(0, 30).map((t) => {
@@ -130,15 +145,10 @@
 
     el.innerHTML = `
       <div class="page-head"><div><h1>Your progress</h1><p id="syncStatus">${esc(App.sync ? App.sync.text() : 'Saved in this browser only.')}</p></div>
-        <div class="row"><a class="btn" href="#/history">Full history</a><button class="btn" id="exportBtn">Export</button><label class="btn" for="importIn">Import</label><input type="file" id="importIn" accept="application/json" class="hide"><button class="btn bad" id="resetBtn">Reset</button></div></div>
+        <div class="row">${App.sync && App.sync.user ? '<a class="btn" href="#/profile/' + esc(App.sync.user) + '">Your profile</a>' : ''}<a class="btn" href="#/history">Full history</a><button class="btn" id="exportBtn">Export</button><label class="btn" for="importIn">Import</label><input type="file" id="importIn" accept="application/json" class="hide"><button class="btn bad" id="resetBtn">Reset</button></div></div>
       <div id="resetBox"></div>
       <div id="exportBox"></div>
-      <div class="grid grid-4">
-        <div class="kpi"><div class="v">${solved.length.toLocaleString()}</div><div class="k">Problems solved</div></div>
-        <div class="kpi"><div class="v">${tried ? acc + '%' : '—'}</div><div class="k">Accuracy (${tried} attempted)</div></div>
-        <div class="kpi"><div class="v">${streak}</div><div class="k">Day streak</div></div>
-        <div class="kpi"><div class="v">${mocks.length ? best + '/15' : '—'}</div><div class="k">Best AIME-format test (${mocks.length})</div></div>
-      </div>
+      ${kpis}
       <div class="grid grid-2 section">
         <div class="card chart-card"><h3>Solved by topic and difficulty</h3><div class="sub">Darker means more solved. Click a cell to practise unsolved problems there.</div>${heat}</div>
         <div class="card chart-card"><h3>Accuracy by topic</h3><div class="sub">Share of attempted problems you solved (answers revealed count as misses).</div>${accBars}

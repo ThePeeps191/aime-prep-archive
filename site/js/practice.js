@@ -260,6 +260,8 @@
           </div>
         </div>
 
+        ${p.c === 'AIME' ? '<div id="bookCard" class="bk-quiet"></div>' : ''}
+
         <div class="card" style="margin-top:14px">
           <h3 style="margin:0 0 8px">Notes</h3>
           <textarea id="prNote" placeholder="Key idea, mistakes to avoid… (saved with this problem)">${esc(a.note || '')}</textarea>
@@ -301,7 +303,8 @@
       inp.disabled = true;
       ['#checkBtn', '#giveBtn', '#skipBtn'].forEach((q) => $(q, el).classList.add('hide'));
       $('#after', el).classList.remove('hide');
-      $('#nextBtn', el).focus();
+      $('#nextBtn', el).focus({ preventScroll: true });
+      if ($('#bookCard', el)) $('#bookCard', el).classList.remove('bk-quiet');
     };
     // finalize the current problem with outcome r: c (first try), c2 (after retries), m (missed), s (skipped)
     const resolve = (r) => {
@@ -380,7 +383,7 @@
     $('#prNote', el).addEventListener('input', (e) => { clearTimeout(noteTimer); noteTimer = setTimeout(() => App.setNote(p.i, e.target.value), 400); });
     $('#checkBtn', el).addEventListener('click', check);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
-    $('#giveBtn', el).addEventListener('click', () => {
+    const giveUp = () => {
       if (cur.done) return;
       const now = App.att(p.i);
       if (!now || now.s !== 'c') App.record(p.i, 'r');
@@ -389,7 +392,10 @@
       fb.innerHTML = '<div class="feedback no"><b>Missed.</b> Here\'s the answer. It will show up in your review queue.</div>';
       showAnswer();
       lockInputs();
-    });
+    };
+    $('#giveBtn', el).addEventListener('click', giveUp);
+    // the book's hints and solution; its chapter, which names the technique, shows once you are done
+    if ($('#bookCard', el)) App.bookCard($('#bookCard', el), p, () => { if (!cur.pending) giveUp(); });
     $('#skipBtn', el).addEventListener('click', next);
     $('#nextBtn', el).addEventListener('click', next);
     $('#endBtn', el).addEventListener('click', () => end(el));

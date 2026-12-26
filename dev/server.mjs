@@ -32,6 +32,10 @@ function fakeRedis(cmd) {
       store.set(key, String(value));
       return 'OK';
     }
+    case 'SCAN': {               // SCAN 0 MATCH prefix* COUNT n: everything in one go
+      const prefix = String(cmd[3]).replace(/\*$/, '');
+      return ['0', [...store.keys()].filter((k) => k.startsWith(prefix))];
+    }
     case 'DEL': return store.delete(key) ? 1 : 0;
     case 'EVAL': {
       // only the compare-and-set script from site/lib/store.js is supported
@@ -46,7 +50,7 @@ function fakeRedis(cmd) {
 const { CAS_SCRIPT, casInMemory } = await import(pathToFileURL(join(SITE, 'lib', 'store.js')).href);
 const { default: middleware } = await import(pathToFileURL(join(SITE, 'middleware.js')).href);
 const apis = {};
-for (const name of ['progress', 'auth']) apis[name] = await import(pathToFileURL(join(SITE, 'api', name + '.js')).href);
+for (const name of ['progress', 'auth', 'people']) apis[name] = await import(pathToFileURL(join(SITE, 'api', name + '.js')).href);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

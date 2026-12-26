@@ -59,7 +59,7 @@
     $('pass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
     $('hint').textContent = m === 'login'
       ? 'Your progress is saved to your account and follows you to other devices.'
-      : 'Usernames: 2–32 letters, digits, . _ or -. Passwords: at least 3 characters.';
+      : 'Usernames: 2–32 letters, digits, . _ or -. Passwords: at least 3 characters. Everyone signed in can see your username and results.';
     $('msg').textContent = '';
   }
   $('tabLogin').onclick = function () { setMode('login'); };
