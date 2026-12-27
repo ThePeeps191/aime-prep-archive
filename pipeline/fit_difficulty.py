@@ -1,8 +1,9 @@
-"""Fit ROUND_LEVELS in build.py: the 1-18 level of the first and last problem of each kind of round.
+"""Fit ROUND_LEVELS in build.py: the 1-18 level of the first and last problem of each kind of round. Then fit BLEND, which
+mixes that level with the reading of the same problem by Claude Sonnet 5.5 (difficulty_readings.json, nearly every problem).
 
 Two sources: the problems the book Three Digits rates, and difficulty_review.json, 496 problems read and rated from the
 statement alone, without the site's own number. 76 of those the book rates too; they put the readings on the book's scale.
-Prints the table to paste into build.py, and how far the levels are off on problems left out of the fit.
+Prints the table and the weights to paste into build.py, and how far the levels are off on problems left out of the fit.
 """
 import json
 from collections import defaultdict
@@ -46,9 +47,27 @@ def fit(data):
     return out
 
 
+def fit_blend(data, levels):
+    """Weights for (1, level of the round, reading), from the problems the book rates."""
+    d = [x for x in data if x["book"] and x["reading"]]
+    return np.linalg.lstsq(np.array([(1, raw_level(x, levels), x["reading"]) for x in d], float),
+                           np.array([x["level"] for x in d], float), rcond=None)[0]
+
+
+def raw_level(x, levels):
+    lo, hi = levels[x["kind"]]
+    return lo + (hi - lo) * x["at"] + x["year"]
+
+
+def blended(x, levels, blend):
+    level = raw_level(x, levels)
+    return blend @ (1, level, x["reading"]) if x["reading"] else level
+
+
 def main():
     recs, rated = load(), book_ratings()
     read = json.loads((HERE / "difficulty_review.json").read_text(encoding="utf-8"))
+    readings = json.loads((HERE / "difficulty_readings.json").read_text(encoding="utf-8"))
     both = [(read[i], rated[i]) for i in read if i in rated]
     slope, base = np.polyfit(*zip(*both), 1)
     # few problems anchor the low end; there the readings stand almost as they are
@@ -58,18 +77,22 @@ def main():
         if r["contest"] == "AIME" or r["id"] not in place or (r["id"] not in rated and r["id"] not in read):
             continue
         data.append({"kind": round_kind(r["contest"], r["round"], r["year"]), "at": place[r["id"]],
-                     "year": YEAR_SLOPE.get(r["contest"], 0) * (r["year"] - 2016), "book": r["id"] in rated,
+                     "year": YEAR_SLOPE.get(r["contest"], 0) * (r["year"] - 2016), "book": r["id"] in rated, "reading": readings.get(r["id"]),
                      "level": rated.get(r["id"]) or to_book(read[r["id"]])})
     fold = np.random.RandomState(0).randint(0, 10, len(data))
-    off = {True: [], False: []}
+    off = {(book, way): [] for book in (True, False) for way in ("round only", "blend")}
     for f in range(10):
-        levels = fit([x for x, g in zip(data, fold) if g != f])
+        train = [x for x, g in zip(data, fold) if g != f]
+        levels = fit(train)
+        blend = fit_blend(train, levels)
         for x in (x for x, g in zip(data, fold) if g == f):
-            lo, hi = levels[x["kind"]]
-            off[x["book"]].append(x["level"] - np.clip(round(lo + (hi - lo) * x["at"] + x["year"]), 1, 16))
-    for book, name in ((True, "rated in the book"), (False, "read")):
-        e = np.array(off[book])
-        print(f"# left out, {name}: {len(e)} problems, mean {e.mean():+.2f}, within 1: {(abs(e) < 1.5).mean():.0%}, within 2: {(abs(e) < 2.5).mean():.0%}")
+            for way, v in (("round only", raw_level(x, levels)), ("blend", blended(x, levels, blend))):
+                off[x["book"], way].append(x["level"] - np.clip(round(v), 1, 16))
+    for (book, way), e in off.items():
+        e = np.array(e)
+        print(f"# left out, {'rated in the book' if book else 'read'}, {way}: {len(e)} problems, mean {e.mean():+.2f}, "
+              f"within 1: {(abs(e) < 1.5).mean():.0%}, within 2: {(abs(e) < 2.5).mean():.0%}")
+    print("BLEND = (%.2f, %.2f, %.2f)" % tuple(fit_blend(data, fit(data))))
     for kind, (lo, hi) in sorted(fit(data).items()):
         print(f'    "{kind}": ({lo:.1f}, {hi:.1f}),')
 

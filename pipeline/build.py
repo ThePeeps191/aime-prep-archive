@@ -265,6 +265,11 @@ YEAR_SLOPE = {"HMMT": 0.1, "HMMT-Nov": 0.1, "PUMaC": 0.1}
 ESTIMATION_LEVEL = {"HMMT": 10.5}      # "your score depends on how close you are" questions; 9 elsewhere
 
 
+# An estimate is a blend of the round's level and a reading of the problem by Claude Sonnet 5.5, which didn't see the
+# site's number (difficulty_readings.json). Those readings run about 3 low; the weights, from fit_difficulty.py, correct it.
+BLEND = (-0.62, 0.79, 0.40)    # constant, per level of the round, per level of the reading
+
+
 def round_positions(recs: list[dict]) -> dict[str, float]:
     """Place of each problem in its round, 0 = first, 1 = last. Estimation questions have none."""
     by_paper = defaultdict(list)
@@ -279,6 +284,7 @@ def assign_difficulty(recs: list[dict]) -> int:
     """The book's rating where it has one, otherwise an estimate on the same scale. Returns how many the book rates."""
     rated = book_ratings()
     place = round_positions(recs)
+    readings = json.loads((Path(__file__).parent / "difficulty_readings.json").read_text(encoding="utf-8"))
     for r in recs:
         if r["id"] in rated:
             r["difficulty"], r["book_rated"] = rated[r["id"]], True
@@ -289,6 +295,8 @@ def assign_difficulty(recs: list[dict]) -> int:
         else:
             lo, hi = ROUND_LEVELS[round_kind(r["contest"], r["round"], r["year"])]
             level = lo + (hi - lo) * place[r["id"]] + YEAR_SLOPE.get(r["contest"], 0) * (r["year"] - 2016)
+            if r["id"] in readings:
+                level = BLEND[0] + BLEND[1] * level + BLEND[2] * readings[r["id"]]
             r["difficulty"] = max(1, min(16, round(level)))
     return sum(1 for r in recs if r.get("book_rated"))
 

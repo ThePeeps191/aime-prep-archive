@@ -85,8 +85,10 @@ The scale is the one in the book *Three Digits*. A problem rated 1–15 would fi
 - **Estimated**: the other 8,755. `ROUND_LEVELS` in `build.py` has the level of the first and last problem of each kind of
   round (e.g. BMT guts), and the problem's place in the round picks a point between them. HMMT and PUMaC also get 0.1 per year,
   because they have become harder. `fit_difficulty.py` makes the table from the book's ratings and from 496 problems
-  read and rated by Claude without seeing the site's number (`difficulty_review.json`), set to the book's scale. On problems left out of
-  the fit, 88% of the estimates are within 2 of the book and 68% within 1; against the readings it is 77% and 53%.
+  read and rated by Claude without seeing the site's number (`difficulty_review.json`), set to the book's scale. That level is then blended
+  with a reading of the problem itself: Claude Sonnet 5.5 rated 10,032 of the problems one by one without seeing the site's number
+  (`difficulty_readings.json`). Its ratings run about 3 low, so `BLEND` corrects them. On problems left out of the fit, 93% of
+  the estimates are within 2 of the book and 73% within 1 (88% and 68% without the blend); against the 496 it is 85% and 64%.
 
 Omni-MATH's difficulty for HMMT problems is not used, because it didn't improve the fit. Levels and ranges saved on the old
 1–10 scale are converted once, when the site loads (`App.upgradeScale` in `core.js`).
