@@ -55,6 +55,7 @@ tagged as proofs. Problems that a contest reused across rounds
 - **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
   readable on the site, with the site's own problem cards in place of the printed statements. Each AIME problem page
   gets the book's hints (one at a time) and its solution; opening the solution counts as a reveal, a hint does not.
+  The checkmark beside a chapter in the contents marks it as done; it is saved and synced with the rest of your progress.
   Each chapter ends with a "Non-AIME Problems" section that the PDF does not have: 10 to 15 problems from the other
   contests, numbered N1, N2, ... and listed in `pipeline/book_extra.json` (after a change, run `build_book.py`).
   The 223 non-AIME problems that the book's first edition used have its solution, and often hints, on their pages.
@@ -132,7 +133,7 @@ password, delete the user's `aimeprep:user:<name>` key in the Upstash console (a
 its built-in password). **Sign out** (top bar) saves pending progress, ends the session and clears that browser's local
 copy, so the next person on the same browser starts clean.
 
-**Progress on the server.** `site/api/progress.js` keeps each login's progress (attempts, stars, notes, tests,
+**Progress on the server.** `site/api/progress.js` keeps each login's progress (attempts, stars, notes, tests, chapters done,
 deletions) in Redis. It needs an Upstash Redis database connected to the project
 (Vercel → Storage / Marketplace → Upstash Redis), which adds `KV_REST_API_URL` + `KV_REST_API_TOKEN` or
 `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`. Both pairs work. The browser keeps working from localStorage and

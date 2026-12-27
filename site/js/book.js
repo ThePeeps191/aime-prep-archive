@@ -63,16 +63,28 @@
       const parts = B.parts.map((part) => '<section class="card bk-part"><h2>' + esc(part.name) + '</h2>' + part.ch.map((n) => {
         const mine = ids[n] || [];
         const lessons = B.ch[n].toc.map((t) => t[2]).filter((t) => !/^(Walkthroughs|Problems|Summary)$/.test(t));
-        return '<a class="ho-row" href="#/book/' + n + '"><span class="ho-name"><span class="bk-cn">' + n + '</span>' + B.ch[n].title + '</span>' +
+        const done = App.chapterDone(n);
+        return '<div class="bk-row' + (done ? ' done' : '') + '"><button class="bk-tick" data-n="' + n + '" aria-pressed="' + done + '" aria-label="Chapter ' + n + ' done" title="Mark this chapter as done">✓</button>' +
+          '<a class="ho-row" href="#/book/' + n + '"><span class="ho-name"><span class="bk-cn">' + n + '</span>' + B.ch[n].title + '</span>' +
           '<span class="ho-sum">' + lessons.join(' · ') + '</span>' +
-          (mine.length ? '<span class="ho-meta">' + solved(mine) + '/' + mine.length + ' solved</span>' : '') + '</a>';
+          (mine.length ? '<span class="ho-meta">' + solved(mine) + '/' + mine.length + ' solved</span>' : '') + '</a></div>';
       }).join('') + '</section>').join('');
       el.innerHTML = '<div class="page-head"><div><h1>' + esc(B.title) + '</h1><p>' + esc(B.subtitle) + '. ' + B.parts.reduce((s, p) => s + p.ch.length, 0) +
         ' chapters of lessons, with every AIME problem from 1983 to 2026 sorted by technique, each with hints and a full solution. Every chapter ends with 10 to 15 problems from other contests.</p></div></div>' +
         '<div class="row ho-actions">' + (App.HOSTED ? '' : '<a class="btn" href="book/three-digits.pdf" target="_blank" rel="noopener">Open the PDF</a>') +
-        '<span class="hint">' + solved(all) + ' of ' + all.length.toLocaleString() + ' problems solved</span></div>' +
+        '<span class="hint">' + solved(all) + ' of ' + all.length.toLocaleString() + ' problems solved</span><span class="hint" id="bkDone"></span></div>' +
         '<details class="card bk-how"><summary>How to use this book</summary><div class="bk-text">' + figs(B.how) + '</div></details>' +
         '<div class="bk-parts">' + parts + '</div>';
+      const ticks = $$('.bk-tick', el);
+      const count = () => { $('#bkDone', el).textContent = ticks.filter((b) => App.chapterDone(b.dataset.n)).length + ' of ' + ticks.length + ' chapters done'; };
+      ticks.forEach((b) => b.addEventListener('click', () => {
+        const on = !App.chapterDone(b.dataset.n);
+        App.setChapterDone(b.dataset.n, on);
+        b.setAttribute('aria-pressed', on);
+        b.parentElement.classList.toggle('done', on);
+        count();
+      }));
+      count();
       render(el, B);
     });
   };

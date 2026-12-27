@@ -3,7 +3,8 @@
 // timestamp) except that a view never hides a solve or miss made elsewhere (see mergeAttempt), tests are a
 // union by id where a finished copy beats an unfinished one, and the activity calendar keeps the
 // higher count per day. Deleted tests and cleared results are remembered with their time (deleted) and
-// applied to both copies before merging, so an old copy on another device can't bring them back.
+// applied to both copies before merging, so an old copy on another device can't bring them back. Book chapters
+// ticked off are { chapter: time ticked, or minus the time unticked }; the later change wins.
 
 export const MAX_TESTS = 200;
 const MAX_DELETED = 5000;     // per kind; the newest are kept
@@ -12,7 +13,7 @@ const HIST_CODES = ['c', 'w', 'r'];
 const RANK = { v: 0, r: 1, w: 2, c: 3 };
 
 export function emptyProgress() {
-  return { attempts: {}, tests: [], activity: {}, deleted: { tests: {}, attempts: {} } };
+  return { attempts: {}, tests: [], activity: {}, deleted: { tests: {}, attempts: {} }, chapters: {} };
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -57,6 +58,9 @@ export function clean(body) {
       out.deleted[kind] = newest(Object.entries(body.deleted[kind]).filter(([id, time]) => id.length <= 120 && +time > 0)
         .map(([id, time]) => [id, +time]));
     }
+  }
+  if (isObj(body.chapters)) {
+    for (const [n, t] of Object.entries(body.chapters)) if (/^\d{1,3}$/.test(n) && Number.isFinite(+t) && +t) out.chapters[n] = +t;
   }
   return out;
 }
@@ -143,7 +147,7 @@ function mergeDeleted(x, y) {
 function applyDeleted(p, deleted) {
   const attempts = { ...p.attempts };
   for (const [id, time] of Object.entries(deleted.attempts)) if (attempts[id]) attempts[id] = scrubAttempt(attempts[id], time);
-  return { attempts, tests: p.tests.filter((t) => !deleted.tests[t.id]), activity: { ...p.activity }, deleted };
+  return { attempts, tests: p.tests.filter((t) => !deleted.tests[t.id]), activity: { ...p.activity }, deleted, chapters: { ...p.chapters } };
 }
 
 // Progress -> Reset: the incoming copy replaces the stored one, but earlier deletions are still remembered
@@ -167,6 +171,9 @@ export function merge(base, other) {
   out.tests = out.tests.slice(0, MAX_TESTS);
   for (const [day, n] of Object.entries(incoming.activity)) {
     if ((out.activity[day] || 0) < n) out.activity[day] = n;
+  }
+  for (const [n, t] of Object.entries(incoming.chapters)) {
+    if (Math.abs(t) > Math.abs(out.chapters[n] || 0)) out.chapters[n] = t;
   }
   return out;
 }

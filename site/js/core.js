@@ -84,7 +84,7 @@
   // ------------------------------------------------------------ store
   const KEY = 'aimeprep.v1';
   function emptyState() {
-    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system', scale: 18 }, deleted: { tests: {}, attempts: {} } };
+    return { attempts: {}, tests: [], settings: { hideProof: true, hideEst: true, theme: 'system', scale: 18 }, deleted: { tests: {}, attempts: {} }, chapters: {} };
   }
   let state;
   try {
@@ -252,6 +252,25 @@
     a.note = String(note || "").slice(0, 2000);
     state.attempts[id] = a;
     App.save();
+  };
+
+  // Book chapters ticked off in the contents: state.chapters = { chapter: time ticked, or minus the time unticked }.
+  // The unticking is kept so that the later of two devices' changes wins. Same rule as the server (lib/progress.js).
+  App.chapterDone = (n) => (state.chapters || {})[n] > 0;
+  App.setChapterDone = function (n, on) {
+    const c = state.chapters || (state.chapters = {});
+    const t = Math.max(Date.now(), Math.abs(c[n] || 0) + 1);
+    c[n] = on ? t : -t;
+    App.save();
+  };
+  // take in another copy's ticks; returns true if anything changed
+  App.mergeChapters = function (other) {
+    const c = state.chapters || (state.chapters = {});
+    let changed = false;
+    for (const [n, t] of Object.entries(other || {})) {
+      if (Math.abs(t) > Math.abs(c[n] || 0)) { c[n] = t; changed = true; }
+    }
+    return changed;
   };
 
   // ------------------------------------------------------------ helpers
