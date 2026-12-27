@@ -55,6 +55,8 @@ tagged as proofs. Problems that a contest reused across rounds
 - **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
   readable on the site, with the site's own problem cards in place of the printed statements. Each AIME problem page
   gets the book's hints (one at a time) and its solution; opening the solution counts as a reveal, a hint does not.
+  Each chapter ends with a "Non-AIME Problems" section that the PDF does not have: 10 to 15 problems from the other
+  contests, numbered N1, N2, ... and listed in `pipeline/book_extra.json` (after a change, run `build_book.py`).
   Item numbers match the PDF, which is at `site/book/three-digits.pdf`. The book words 2026 AIME II #1 and #10
   differently (answers 196 and 340); the site uses its own versions (178 and 850), see `CORRECTIONS` in `build_book.py`. Code: `site/js/book.js`.
 - **Handouts** *(currently switched off: set `App.HANDOUTS = true` in `site/js/core.js` to bring them back,

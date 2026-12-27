@@ -68,7 +68,7 @@
           (mine.length ? '<span class="ho-meta">' + solved(mine) + '/' + mine.length + ' solved</span>' : '') + '</a>';
       }).join('') + '</section>').join('');
       el.innerHTML = '<div class="page-head"><div><h1>' + esc(B.title) + '</h1><p>' + esc(B.subtitle) + '. ' + B.parts.reduce((s, p) => s + p.ch.length, 0) +
-        ' chapters of lessons, with every AIME problem from 1983 to 2026 sorted by technique, each with hints and a full solution.</p></div></div>' +
+        ' chapters of lessons, with every AIME problem from 1983 to 2026 sorted by technique, each with hints and a full solution. Every chapter ends with 10 to 15 problems from other contests.</p></div></div>' +
         '<div class="row ho-actions">' + (App.HOSTED ? '' : '<a class="btn" href="book/three-digits.pdf" target="_blank" rel="noopener">Open the PDF</a>') +
         '<span class="hint">' + solved(all) + ' of ' + all.length.toLocaleString() + ' problems solved</span></div>' +
         '<details class="card bk-how"><summary>How to use this book</summary><div class="bk-text">' + figs(B.how) + '</div></details>' +
@@ -110,7 +110,8 @@
         const id = box.dataset.p, p = App.byId.get(id), item = B.items[id];
         if (!p) return;
         ids.push(id);
-        box.innerHTML = '<div class="bk-pnum"><b>' + item[0] + '</b></div>' + V.card(p, true);
+        // a problem from another contest is not in the printed book: N1, N2, ... instead of a book number
+        box.innerHTML = '<div class="bk-pnum"><b>' + (item ? item[0] : box.id.split('.')[1]) + '</b></div>' + V.card(p, true);
       });
       $$('.bk-src a[data-p]', el).forEach((a) => {
         const pill = App.statusPill(a.dataset.p);

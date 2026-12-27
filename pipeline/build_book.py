@@ -5,7 +5,8 @@ formula on the site is the one its author typed. Items are numbered the way LaTe
 keeps "Theorem 5.12" on the site equal to "Theorem 5.12" in the PDF.
 
   site/data/book/index.js   parts, chapters, sections; for each AIME problem its place in the book
-  site/data/book/chNN.js    one chapter: the lessons, walkthroughs and the list of problems, as HTML
+  site/data/book/chNN.js    one chapter: the lessons, walkthroughs and the list of problems, as HTML, then the
+                            "Non-AIME Problems", which only the site has (chosen by hand: pipeline/book_extra.json)
   site/data/book/solNN.js   solutions and hints for that chapter's problems, by site id
   site/img/book/*.svg       figures, compiled from their TikZ source (needs pdflatex; cached by content)
 
@@ -34,6 +35,7 @@ SRC = ROOT / "data/raw/three_digits/v2"
 OUT = ROOT / "site/data/book"
 IMG = ROOT / "site/img/book"
 WORK = ROOT / "data/work/book"
+EXTRA = ROOT / "pipeline/book_extra.json"      # chapter -> problems from other contests, by site id
 
 # The book's own shorthands, handed to KaTeX as macros.
 MACROS = {
@@ -770,7 +772,21 @@ def howto(b: Book) -> str:
         t, n = re.subn(old, lambda m: new, t, flags=re.S)
         if n != 1:
             b.report("front/howtouse.tex changed: " + old)
-    return Text(b, t, Counter("0"), "/book").blocks()
+    out, n = re.subn(r"(<b class=\"bk-lab\">Problems</b>.*?</li>)", lambda m: m[1] + '<li class=nolab><b class="bk-lab">Non-AIME Problems</b> '
+                     "Ten to fifteen problems from other contests on the same techniques, also in increasing order of difficulty. "
+                     "The printed book does not have them, so they come without its hints and solutions.</li>", Text(b, t, Counter("0"), "/book").blocks(), flags=re.S)
+    if n != 1:
+        b.report("front/howtouse.tex changed: the list of what is in a chapter")
+    return out
+
+
+def extra_section(k: int, ids: list[str], site: dict[str, dict]) -> tuple[list, str]:
+    """The "Non-AIME Problems" of chapter k: its entry in the chapter's contents, and its HTML. The section has no
+    number and its problems are N1, N2, ..., so that every book number still means the same thing in the PDF."""
+    ids = sorted(ids, key=lambda i: (site[i]["d"], i))
+    return ([0, f"{k}.extra", "Non-AIME Problems"],
+            f' <h2 id="s{k}.extra" class="bk-h2">Non-AIME Problems</h2> <p>These come from other contests, in increasing order of difficulty. The printed book does not have them.</p> '
+            + " ".join(f'<div class="bk-prob" id="{k}.N{j}" data-p="{i}"></div>' for j, i in enumerate(ids, 1)))
 
 
 def main(figs: bool = True):
@@ -875,8 +891,10 @@ def main(figs: bool = True):
     index = {"title": "Three Digits", "subtitle": "A Course for the AIME", "parts": parts, "macros": MACROS, "how": finish(how, "how to use"),
              "ch": {k: {"title": c["title"], "toc": [x for x in c["toc"] if x[0] == 0]} for k, c in chapters.items()}, "items": where}
     write("index.js", "PREP_BOOK", None, index)
+    extra, by_id = json.loads(EXTRA.read_text(encoding="utf-8")), {p["i"]: p for p in site["problems"]}
     for k, c in chapters.items():
-        write(f"ch{k:02d}.js", "PREP_BOOK_CH", str(k), {"title": c["title"], "toc": c["toc"], "html": finish(c["html"], f"chapter {c['id']}")})
+        entry, more = extra_section(k, extra[str(k)], by_id)
+        write(f"ch{k:02d}.js", "PREP_BOOK_CH", str(k), {"title": c["title"], "toc": c["toc"] + [entry], "html": finish(c["html"], f"chapter {c['id']}") + more})
         write(f"sol{k:02d}.js", "PREP_BOOK_SOL", str(k),
               {i: {"h": finish(s["h"], i), "t": [finish(x, i) for x in s["t"]], **({"alt": finish(s["alt"], i)} if "alt" in s else {})}
                for i, s in out_sol[k].items()})
