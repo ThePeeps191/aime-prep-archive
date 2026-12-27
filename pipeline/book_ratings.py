@@ -7,11 +7,14 @@ import re
 from pathlib import Path
 
 META = Path(__file__).resolve().parent.parent / "data/raw/three_digits/v2/generated/meta.tex"
+MISNUMBERED = {"pumac-2012-team-5": "pumac-2012-team_round-2"}      # the book has the right problem under another number
 SUBJECT = {"alg": "algebra", "geo": "geometry", "comb": "combinatorics", "nt": "number_theory"}
 
 
 def site_id(i: str) -> str:
     """The archive's id for a problem of the book, e.g. 2019-II-07 -> aime-2019-ii-7."""
+    if i in MISNUMBERED:
+        return MISNUMBERED[i]
     if m := re.fullmatch(r"(\d{4})-(?:(I{1,2})-)?(\d\d)", i):
         return f"aime-{m[1]}-" + (f"{m[2].lower()}-" if m[2] else "") + str(int(m[3]))
     if m := re.fullmatch(r"hmmt-(\d+)-nov-(\w+)-(\d+)", i):

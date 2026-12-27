@@ -85,7 +85,16 @@ for (const i of Object.keys(B.items)) {
 // headings the source has must all arrive (they are easy to lose at a paragraph break)
 const all = texts.map((t) => t[1]).join('\n'), expect = JSON.parse(readFileSync(root + 'data/work/book/expect.json', 'utf8'));
 for (const [what, [n, re]] of Object.entries(expect)) { const got = (all.match(new RegExp(re, 'g')) || []).length; if (got !== n) problems.push(`${what}: ${got} on the site, ${n} in the source`); }
-console.log(`${total} formulas (${seen.size} different), ${links} links, ${texts.length} pieces of text, ${used.size} non-AIME problems`);
+// the problems of other contests that come with a solution; the page looks for one exactly where p.db is set
+for (const [i, [label, k]] of Object.entries(B.more)) {
+  const s = window.PREP_BOOK_SOL[k]?.[i], p = site.get(i);
+  if (!s?.h || !p) { problems.push('no solution, or no problem: ' + i); continue; }
+  if (label ? !ids[k].has(`${k}.${label}`) || !window.PREP_BOOK_CH[k].html.includes(`id="${k}.${label}" data-p="${i}"`) : used.has(i)) problems.push(`${i}: not at ${k}.${label}`);
+  const m = [...s.h.matchAll(/The answer is \$\\boxed\{([^$]*)\}\$/g)].at(-1)?.[1];
+  if (m && /^\d+$/.test(p.a || '') && +m !== +p.a) problems.push(`${i}: solution ends with ${m}, the site says ${p.a}`);
+}
+for (const [i, p] of site) if (!p.db !== !(B.items[i] || B.more[i])) problems.push(`${i}: marked as a problem of the book, or in it, but not both`);
+console.log(`${total} formulas (${seen.size} different), ${links} links, ${texts.length} pieces of text, ${used.size} non-AIME problems, ${Object.keys(B.more).length} with a solution`);
 console.log(`${problems.length} problems`); problems.slice(0, +process.argv[2] || 40).forEach((p) => console.log('  ' + p));
 console.log(`${warn.size} KaTeX notes`); [...warn].slice(0, 10).forEach(([m, w]) => console.log('  ' + w + ': ' + m.slice(0, 160)));
 console.log('answers that differ: ' + (differ.join('; ') || 'none'));

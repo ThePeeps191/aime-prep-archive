@@ -4,10 +4,12 @@ Reads the LaTeX source of the second edition (data/raw/three_digits/v2, see fetc
 formula on the site is the one its author typed. Items are numbered the way LaTeX numbers them, which
 keeps "Theorem 5.12" on the site equal to "Theorem 5.12" in the PDF.
 
-  site/data/book/index.js   parts, chapters, sections; for each AIME problem its place in the book
+  site/data/book/index.js   parts, chapters, sections; for each AIME problem its place in the book, and for each
+                            problem of another contest that has a solution ("more") its chapter and hint count
   site/data/book/chNN.js    one chapter: the lessons, walkthroughs and the list of problems, as HTML, then the
                             "Non-AIME Problems", which only the site has (chosen by hand: pipeline/book_extra.json)
-  site/data/book/solNN.js   solutions and hints for that chapter's problems, by site id
+  site/data/book/solNN.js   solutions and hints for that chapter's problems, by site id; those for other contests'
+                            problems were written for the first edition
   site/img/book/*.svg       figures, compiled from their TikZ source (needs pdflatex; cached by content)
 
 HTML keeps formulas as $...$ / $$...$$ for KaTeX, which gets the book's macros (MACROS) at run time.
@@ -36,6 +38,7 @@ OUT = ROOT / "site/data/book"
 IMG = ROOT / "site/img/book"
 WORK = ROOT / "data/work/book"
 EXTRA = ROOT / "pipeline/book_extra.json"      # chapter -> problems from other contests, by site id
+OLD_REFS = ROOT / "pipeline/book_old_refs.json"   # references to first-edition lessons -> what to say instead
 
 # The book's own shorthands, handed to KaTeX as macros.
 MACROS = {
@@ -774,16 +777,26 @@ def howto(b: Book) -> str:
             b.report("front/howtouse.tex changed: " + old)
     out, n = re.subn(r"(<b class=\"bk-lab\">Problems</b>.*?</li>)", lambda m: m[1] + '<li class=nolab><b class="bk-lab">Non-AIME Problems</b> '
                      "Ten to fifteen problems from other contests on the same techniques, also in increasing order of difficulty. "
-                     "The printed book does not have them, so they come without its hints and solutions.</li>", Text(b, t, Counter("0"), "/book").blocks(), flags=re.S)
+                     "The printed book does not have them. Those that its first edition used have its solution, and often its hints, on their pages.</li>", Text(b, t, Counter("0"), "/book").blocks(), flags=re.S)
     if n != 1:
         b.report("front/howtouse.tex changed: the list of what is in a chapter")
     return out
 
 
-def extra_section(k: int, ids: list[str], site: dict[str, dict]) -> tuple[list, str]:
+def without_old_refs(b: Book, t: str, reworded: dict[str, str], met: set[str]) -> str:
+    """A first-edition solution without its references to lessons that the second edition dropped."""
+    for old, new in reworded.items():
+        t, n = re.subn(r"\s+".join(map(re.escape, old.split(" "))), lambda m: new, t)
+        if n:
+            met.add(old)
+    known = set(b.labels) | set(re.findall(r"\\label\{([^}]*)\}", t))
+    one = r"[A-Z][a-z]+~\\ref\{([^}]*)\}(?:\([a-d\d]\))?"          # "(Theorem 5.12)" on its own can simply go
+    return re.sub(rf"\s*\({one}(?:\s+and\s+{one})?\)", lambda m: m[0] if any(x in known for x in m.groups() if x) else "", t)
+
+
+def extra_section(k: int, ids: list[str]) -> tuple[list, str]:
     """The "Non-AIME Problems" of chapter k: its entry in the chapter's contents, and its HTML. The section has no
     number and its problems are N1, N2, ..., so that every book number still means the same thing in the PDF."""
-    ids = sorted(ids, key=lambda i: (site[i]["d"], i))
     return ([0, f"{k}.extra", "Non-AIME Problems"],
             f' <h2 id="s{k}.extra" class="bk-h2">Non-AIME Problems</h2> <p>These come from other contests, in increasing order of difficulty. The printed book does not have them.</p> '
             + " ".join(f'<div class="bk-prob" id="{k}.N{j}" data-p="{i}"></div>' for j, i in enumerate(ids, 1)))
@@ -843,6 +856,26 @@ def main(figs: bool = True):
         if sid and int(b.meta[i][1]) not in map(int, site_answer[sid]):
             out_sol[int(b.items[i][3])][sid]["alt"] = Text(b, b.statement(i), Counter("0"), "").blocks()
             print(f"  other version in the book: {sid} (book {b.meta[i][1]}, site {'/'.join(site_answer[sid])})")
+    # problems from other contests: the list for each chapter, and the hints and solutions the first edition had
+    by_id = {p["i"]: p for p in site["problems"]}
+    extra = {int(k): sorted(ids, key=lambda i: (by_id[i]["d"], i)) for k, ids in json.loads(EXTRA.read_text(encoding="utf-8")).items()}
+    place = {i: (f"N{j}", k) for k, ids in extra.items() for j, i in enumerate(ids, 1)}
+    source, hints = json.loads(b.src.files["data/source.json"]), json.loads(b.src.files["data/hints.json"])
+    first = {i: k for k, c in enumerate(json.loads(b.src.files["data/chapters.json"]), 1) for s in c["sources"]
+             for ids in source[s].values() if isinstance(ids, list) for i in ids}
+    more, notes = {}, Counter("N")
+    reworded, met = json.loads(OLD_REFS.read_text(encoding="utf-8")), set()
+    for i in sorted(f[len("problems/extra/"):-len(".tex")] for f in b.src.files if f.startswith("problems/extra/")):
+        sid = book_ratings.site_id(i)
+        if sid not in by_id or i not in first:
+            continue
+        label, k = place.get(sid, ("", first[i]))
+        b.where = f"solutions/{i}.tex"
+        out_sol[k][sid] = {"h": Text(b, without_old_refs(b, b.src.tex(f"solutions/{i}.tex"), reworded, met), notes, f"/p/{sid}").blocks(),
+                           "t": [Text(b, strip_comments(h), Counter("0"), "").inline() for h in hints.get(i, [])]}
+        more[sid] = [label, k, len(out_sol[k][sid]["t"])]
+    for old in reworded.keys() - met:
+        b.report("in book_old_refs.json, but not in a solution: " + old)
     b.where = "how to use"
     how = howto(b)
     if figs:
@@ -859,6 +892,8 @@ def main(figs: bool = True):
     def ref(m):
         kind, lab = m[1].split(":", 1)
         if kind == "prob":
+            if lab not in b.items:                      # a problem of another contest
+                return f'<a href="#/p/{book_ratings.site_id(lab)}">{b.source_of(lab)}</a>'
             num, route, k, _ = b.items[lab]
             return f'<a href="#{route if k != "p" else "/p/" + site_id(lab)}">Problem\u00a0{num}</a>'
         if lab not in b.labels:
@@ -889,18 +924,17 @@ def main(figs: bool = True):
         if sid := site_id(i):
             where[sid] = [num, kind, b.pips(i), len(hint_nums.get(i, []))]
     index = {"title": "Three Digits", "subtitle": "A Course for the AIME", "parts": parts, "macros": MACROS, "how": finish(how, "how to use"),
-             "ch": {k: {"title": c["title"], "toc": [x for x in c["toc"] if x[0] == 0]} for k, c in chapters.items()}, "items": where}
+             "ch": {k: {"title": c["title"], "toc": [x for x in c["toc"] if x[0] == 0]} for k, c in chapters.items()}, "items": where, "more": more}
     write("index.js", "PREP_BOOK", None, index)
-    extra, by_id = json.loads(EXTRA.read_text(encoding="utf-8")), {p["i"]: p for p in site["problems"]}
     for k, c in chapters.items():
-        entry, more = extra_section(k, extra[str(k)], by_id)
-        write(f"ch{k:02d}.js", "PREP_BOOK_CH", str(k), {"title": c["title"], "toc": c["toc"] + [entry], "html": finish(c["html"], f"chapter {c['id']}") + more})
+        entry, tail = extra_section(k, extra[k])
+        write(f"ch{k:02d}.js", "PREP_BOOK_CH", str(k), {"title": c["title"], "toc": c["toc"] + [entry], "html": finish(c["html"], f"chapter {c['id']}") + tail})
         write(f"sol{k:02d}.js", "PREP_BOOK_SOL", str(k),
               {i: {"h": finish(s["h"], i), "t": [finish(x, i) for x in s["t"]], **({"alt": finish(s["alt"], i)} if "alt" in s else {})}
                for i, s in out_sol[k].items()})
     kinds = [v[1] for v in where.values()]
     print(f"{len(chapters)} chapters, {len(where)} AIME problems ({kinds.count('e')} examples, {kinds.count('w')} walkthroughs, {kinds.count('p')} problems), "
-          f"{sum(len(s['t']) for g in out_sol.values() for s in g.values())} hints, {len(b.odd)} oddities")
+          f"{len(more)} others with a solution, {sum(len(s['t']) for g in out_sol.values() for s in g.values())} hints, {len(b.odd)} oddities")
     for o in sorted(set(b.odd)):
         print("  ", *o)
     # answers in the book, for the comparison with the site's

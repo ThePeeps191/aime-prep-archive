@@ -1,4 +1,4 @@
-/* book.js: the book "Three Digits": contents, chapters, and its hints and solutions on AIME problem pages.
+/* book.js: the book "Three Digits": contents, chapters, and its hints and solutions on problem pages.
  * Data comes from pipeline/build_book.py: data/book/index.js, chNN.js (one chapter) and solNN.js (solutions
  * and hints by problem id), each loaded on first use. */
 (function () {
@@ -131,19 +131,21 @@
     return false;
   };
 
-  // ================================================================ on an AIME problem page and in Practice
+  // ================================================================ on a problem page and in Practice
+  // for AIME problems, and for the problems of other contests that the first edition used (B.more)
   // onReveal() is called when the solution is shown; reading a hint is not giving up
   App.bookCard = function (box, p, onReveal) {
     App.loadBook().then((B) => {
-      const item = B && B.items[p.i];
-      if (!item || !box.isConnected) return;
-      const n = chapterOf(item), total = item[3];
-      const kind = { e: 'Example', w: 'Problem', p: 'Problem' }[item[1]];
+      const item = B && B.items[p.i], more = B && B.more[p.i];
+      if (!(item || more) || !box.isConnected) return;
+      const n = item ? chapterOf(item) : more[1], total = item ? item[3] : more[2];
+      const place = item ? '<a href="#/book/' + n + '/' + item[0] + '">' + (item[1] === 'e' ? 'Example ' : 'Problem ') + item[0] + '</a> in '
+        : more[0] ? '<a href="#/book/' + n + '/' + n + '.' + more[0] + '">Non-AIME Problem ' + more[0] + '</a> in ' : 'Related: ';
       box.innerHTML = '<div class="card bk-card"><div class="row"><h3>' + esc(B.title) + '</h3><span class="spacer"></span>' +
         (total ? '<button class="btn sm" data-hint>Show a hint</button>' : '') + '<button class="btn sm" data-sol>Show the book\'s solution</button></div>' +
         '<p class="hint bk-give">Opening the solution before you answer counts as giving up.</p>' +
-        '<p class="hint bk-where"><a href="#/book/' + n + '/' + item[0] + '">' + kind + ' ' + item[0] + '</a> in Chapter ' + n + ', <a href="#/book/' + n + '">' + B.ch[n].title + '</a>' +
-        (item[1] === 'w' ? '. The chapter walks through it step by step.' : '') + '</p>' +
+        '<p class="hint bk-where">' + place + 'Chapter ' + n + ', <a href="#/book/' + n + '">' + B.ch[n].title + '</a>' +
+        (item && item[1] === 'w' ? '. The chapter walks through it step by step.' : item ? '' : '. The solution' + (total ? ' and hints are' : ' is') + ' from the first edition.') + '</p>' +
         '<ol class="bk-hints bk-text"></ol><div class="bk-text" data-out></div></div>';
       render(box, B);
       const hintBtn = $('[data-hint]', box), solBtn = $('[data-sol]', box), list = $('.bk-hints', box), out = $('[data-out]', box);

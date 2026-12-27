@@ -290,7 +290,7 @@
             </div>
           </div>
 
-          ${p.c === 'AIME' ? '<div id="bookCard"></div>' : ''}
+          ${p.db ? '<div id="bookCard"></div>' : ''}
 
           <div class="card" style="margin-top:14px">
             <div class="row"><h3 style="margin:0">Solutions</h3><span class="spacer"></span>
