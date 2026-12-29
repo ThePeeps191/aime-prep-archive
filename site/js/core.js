@@ -134,10 +134,18 @@
   // "Mark as revealed" stores its time as rv. Unlike opening the answer, it replaces solved / missed,
   // until a right or wrong answer is logged after it. Same rules as the server (lib/progress.js).
   const lastJudged = (h) => (h || []).reduce((t, e) => (e[1] === 'r' ? t : Math.max(t, e[0])), 0);
+  // The star and the note each carry the time they were last changed (starAt, noteAt), and the later change
+  // wins. Without it a removed star or an erased note looks like a missing field, and an old copy fills it back in.
+  function laterField(out, mine, v, key, at) {
+    if ((mine[at] || 0) === (v[at] || 0)) return;
+    const from = (mine[at] || 0) > (v[at] || 0) ? mine : v;
+    out[at] = from[at];
+    if (from[key]) out[key] = from[key]; else delete out[key];
+  }
   // Combine two copies of one attempt (this browser's and another device's). Same rules as the
   // server (lib/progress.js): the newer copy's fields win, except that opening a problem never hides a
   // result recorded elsewhere, the more recent result decides solved / missed, and the counts, first
-  // dates and result logs are combined.
+  // dates and result logs are combined. The star and note go by their own times (laterField).
   App.mergeAttempt = function (mine, v) {
     if (!mine) return v;
     if (!v) return mine;
@@ -158,6 +166,8 @@
     if (mine.h || v.h) out.h = App.mergeHist(mine.h, v.h);
     if (mine.rv || v.rv) out.rv = Math.max(mine.rv || 0, v.rv || 0);
     if (out.rv > lastJudged(out.h)) out.s = 'r';
+    laterField(out, mine, v, 'star', 'starAt');
+    laterField(out, mine, v, 'note', 'noteAt');
     return out;
   };
 
@@ -243,13 +253,17 @@
   };
   App.setStar = function (id, on) {
     const a = state.attempts[id] || { n: 0, first: Date.now(), s: 'v' };
-    a.star = on ? 1 : 0;
+    if (on) a.star = 1; else delete a.star;
+    a.starAt = Math.max(Date.now(), (a.starAt || 0) + 1);
     state.attempts[id] = a;
     App.save();
   };
   App.setNote = function (id, note) {
     const a = state.attempts[id] || { n: 0, first: Date.now(), s: 'v' };
-    a.note = String(note || "").slice(0, 2000);
+    note = String(note || '').slice(0, 2000);
+    if (note === (a.note || '')) return;
+    if (note) a.note = note; else delete a.note;
+    a.noteAt = Math.max(Date.now(), (a.noteAt || 0) + 1);
     state.attempts[id] = a;
     App.save();
   };

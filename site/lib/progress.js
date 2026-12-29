@@ -31,7 +31,9 @@ export function clean(body) {
       if (a.n) c.n = Math.max(0, Math.min(1e6, +a.n || 0));
       if (a.first) c.first = +a.first || 0;
       if (a.star) c.star = 1;
+      if (+a.starAt > 0) c.starAt = +a.starAt;
       if (a.note) c.note = String(a.note).slice(0, 2000);
+      if (+a.noteAt > 0) c.noteAt = +a.noteAt;
       if (a.solvedAt) c.solvedAt = +a.solvedAt || 0;
       if (a.rv) c.rv = +a.rv || 0;
       if (a.lastTime) c.lastTime = +a.lastTime || 0;
@@ -86,9 +88,19 @@ export function mergeHist(x, y) {
 // until a right or wrong answer is logged after it. Same as js/core.js.
 const lastJudged = (h) => (h || []).reduce((t, e) => (e[1] === 'r' ? t : Math.max(t, e[0])), 0);
 
+// The star and the note each carry the time they were last changed (starAt, noteAt), and the later change
+// wins. Without it a removed star or an erased note looks like a missing field, and an old copy fills it back in.
+function laterField(out, mine, v, key, at) {
+  if ((mine[at] || 0) === (v[at] || 0)) return;
+  const from = (mine[at] || 0) > (v[at] || 0) ? mine : v;
+  out[at] = from[at];
+  if (from[key]) out[key] = from[key]; else delete out[key];
+}
+
 // One problem's attempt from two places (same as App.mergeAttempt in js/core.js): the newer copy's
 // fields win, except that a mere view never hides a result, the more recent result decides
 // solved / missed (a reveal never replaces either), and counts, first dates and logs are combined.
+// The star and note go by their own times (laterField).
 export function mergeAttempt(mine, v) {
   if (!mine) return v;
   if (!v) return mine;
@@ -109,6 +121,8 @@ export function mergeAttempt(mine, v) {
   if (mine.h || v.h) out.h = mergeHist(mine.h, v.h);
   if (mine.rv || v.rv) out.rv = Math.max(mine.rv || 0, v.rv || 0);
   if (out.rv > lastJudged(out.h)) out.s = 'r';
+  laterField(out, mine, v, 'star', 'starAt');
+  laterField(out, mine, v, 'note', 'noteAt');
   return out;
 }
 

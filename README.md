@@ -140,7 +140,8 @@ deletions) in Redis. It needs an Upstash Redis database connected to the project
 syncs a few seconds after each change (`site/js/serversync.js`). The server merges what it receives: the newer copy of an attempt
 wins, except that merely opening a problem never hides a solve or miss recorded on another device, the more recent
 result decides solved / missed, and result histories are combined (`mergeAttempt` in `site/lib/progress.js`, mirrored by
-`App.mergeAttempt` in `site/js/core.js`). Tests are combined. Deleted tests and cleared results are remembered with their time in
+`App.mergeAttempt` in `site/js/core.js`). Stars and notes carry the time they were last changed (`starAt`, `noteAt`), and the
+later change wins, so removing a star or erasing a note sticks. Tests are combined. Deleted tests and cleared results are remembered with their time in
 `deleted` and applied before merging (`App.mergeDeleted` in `core.js`, `applyDeleted` in `lib/progress.js`), so an old copy on another
 device can't bring them back. Saves use a revision check (`site/lib/store.js`), so two devices saving at once can't erase
 each other's work. A tab that comes back into view picks up what other devices saved. Settings (theme, level) and an

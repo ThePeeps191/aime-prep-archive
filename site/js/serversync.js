@@ -45,7 +45,9 @@
       if (v.n) c.n = v.n;
       if (v.first) c.first = v.first;
       if (v.star) c.star = 1;
+      if (v.starAt) c.starAt = v.starAt;
       if (v.note) c.note = String(v.note).slice(0, 2000);
+      if (v.noteAt) c.noteAt = v.noteAt;
       if (v.solvedAt) c.solvedAt = v.solvedAt;
       if (v.rv) c.rv = v.rv;
       if (v.lastTime) c.lastTime = v.lastTime;
