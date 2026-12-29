@@ -547,7 +547,7 @@ class Text:
             self.solution(t.s[t.i:])
         elif env == "walkthrough":
             body, end = env_body(s, env, self.i)
-            self.block(f'<div class="bk-walk">{self.sub("{}" + body.strip(), walk=True).lead("<em>Walkthrough.</em> ")}</div>')
+            self.block(f'<details class="bk-sol"><summary>Walkthrough</summary><div>{self.sub("{}" + body.strip(), walk=True).blocks()}</div></details>')
         elif env in ("center", "quote"):
             body, end = env_body(s, env, self.i)
             h = self.sub(body).blocks()

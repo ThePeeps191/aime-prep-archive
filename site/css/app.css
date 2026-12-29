@@ -516,7 +516,6 @@ img.img-loading { min-height: 60px; min-width: 200px; background: var(--surface-
 .bk-key b { font-size: .92em; }
 .bk-sol { margin: 0 0 1.2em; padding: 8px 15px; border: 1px dashed var(--border-strong); border-radius: 8px; }
 .bk-sol[open] > summary { margin-bottom: 8px; }
-.bk-walk { margin: 10px 0 24px; padding-left: 14px; border-left: 2px solid var(--border-strong); }
 .bk-quote { margin: 0 0 1em; padding-left: 16px; border-left: 3px solid var(--border-strong); color: var(--fg-2); }
 .bk-ul, .bk-ol { margin: 0 0 .9em; padding-left: 1.5em; }
 .bk-ul.desc { padding-left: 0; list-style: none; }
