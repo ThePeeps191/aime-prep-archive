@@ -31,6 +31,7 @@
     App.state.tests.unshift(t);
     App.state.tests = App.state.tests.slice(0, 200);
     App.save();
+    if (t.meta.planId) App.saveLocal();
     App.navigate('/test/' + t.id);
   };
   T.get = (id) => App.state.tests.find((t) => t.id === id);
@@ -109,6 +110,7 @@
   };
   function mockPool(o) {
     return App.P.filter((p) => {
+      if (o.exclude?.has(p.i) || (App.plan && App.plan.reserved(p))) return false;
       if (!p.af || (p.f && /[pe]/.test(p.f))) return false;
       if (o.src === 'aime' && p.c !== 'AIME') return false;
       if (o.src === 'other' && p.c === 'AIME') return false;
@@ -145,6 +147,8 @@
     return ids;
   }
 
+  T.buildMock = buildMock;
+
   function recentTests(kind) {
     const list = App.state.tests.filter((t) => t.kind === kind).slice(0, 6);
     if (!list.length) return '<p class="hint">None yet.</p>';
@@ -177,7 +181,7 @@
     let k = +(sub || t.cur || 0);
     if (!order.includes(k)) k = order[0];
     const step = (d) => { const to = order[order.indexOf(k) + d]; if (to != null) { k = to; render(); } };
-    const isMock = t.kind !== 'paper';
+    const isMock = t.kind !== 'paper' || !!t.meta?.planId;
     const render = () => {
       t.cur = k;
       App.save();
@@ -220,6 +224,7 @@
       inp.addEventListener('input', () => {
         if (t.aimeFormat) inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 3);
         t.answers[p.i] = inp.value;
+        if (t.meta?.planId) t.edited = Date.now();
         App.save();
         const b = $('[data-k="' + k + '"]', el);
         if (b) b.classList.toggle('answered', !!inp.value.trim());
@@ -229,7 +234,7 @@
       $$('[data-k]', el).forEach((b) => b.addEventListener('click', () => { k = +b.dataset.k; render(); }));
       $('#prev', el).addEventListener('click', () => step(-1));
       $('#next', el).addEventListener('click', () => step(1));
-      $('#flag', el).addEventListener('click', () => { t.flags[p.i] = t.flags[p.i] ? 0 : 1; App.save(); render(); });
+      $('#flag', el).addEventListener('click', () => { t.flags[p.i] = t.flags[p.i] ? 0 : 1; if (t.meta?.planId) t.edited = Date.now(); App.save(); render(); });
       $('#submit', el).addEventListener('click', () => {
         const first = part && !t.part, n = left();
         $('#confirm', el).innerHTML = '<div class="confirm-bar">' + (n ? n + ' unanswered. ' : '') + (first ? 'You can\'t come back to Part 1. End it?' : 'Submit now?') + '<button class="btn sm primary" id="yes">' + (first ? 'End Part 1' : 'Submit') + '</button><button class="btn sm" id="no">Keep working</button></div>';
@@ -254,6 +259,7 @@
       if (t.part < t.parts.length - 1) {
         clearInterval(tick);
         t.part++;
+        if (t.meta?.planId) t.edited = Date.now();
         delete t.cur;
         App.save();
         if (App.current !== '/test/' + t.id) App.navigate('/test/' + t.id); else T.view(el, t.id);
@@ -280,7 +286,7 @@
     show();
     tick = setInterval(show, 500);
     App.keys = null;
-    $('#startPart', el).addEventListener('click', () => { next.started = Date.now(); App.save(); T.view(el, t.id); window.scrollTo(0, 0); });
+    $('#startPart', el).addEventListener('click', () => { next.started = Date.now(); if (t.meta?.planId) t.edited = next.started; App.save(); T.view(el, t.id); window.scrollTo(0, 0); });
   }
   function updateClock(t, el) {
     const c = $('#clock', el);
@@ -317,6 +323,7 @@
   }
 
   function results(el, t) {
+    const planLink = App.plan && App.plan.finished(t);
     const sc = scoreOf(t);
     const rows = t.ids.map((id, i) => {
       const p = App.byId.get(id);
@@ -354,6 +361,7 @@
       <div class="card" style="margin-top:16px;overflow-x:auto">
         <table class="tbl"><thead><tr><th class="num">#</th><th>Problem</th><th>Topic</th><th>Difficulty</th><th>Your answer</th><th>Official</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>
       </div>`;
+    if (planLink) el.insertAdjacentHTML('afterbegin', planLink);
     App.renderMath(el);
     $$('[data-self]', el).forEach((b) => b.addEventListener('click', () => {
       t.self[b.dataset.id] = b.dataset.self;

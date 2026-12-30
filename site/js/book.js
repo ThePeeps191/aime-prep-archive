@@ -159,6 +159,7 @@
         '<h1><span class="bk-no">' + n + '</span> ' + C.title + '</h1><div class="bk-text">' + figs(C.html) + '</div>' +
         '<div class="row ho-nav">' + link(n - 1, (t) => '← ' + t) + '<span class="spacer"></span>' + link(n + 1, (t) => t + ' →') + '</div></article></div>';
       shown = { n, el: el.firstElementChild };
+      if (App.plan) App.plan.protectBook(el);
       // the site's own cards stand in for the problems, so they show your progress and open the problem page
       const ids = [];
       $$('.bk-prob', el).forEach((box) => {

@@ -28,7 +28,7 @@
   // ---------------------------------------------------------------- pool & picking
   const attempted = (id) => { const a = App.att(id); return !!(a && a.s && a.s !== 'v'); };
   function eligible(o) {
-    return App.P.filter((p) => p.a && App.visible(p) &&
+    return App.P.filter((p) => p.a && App.visible(p) && !(App.plan && App.plan.reserved(p)) &&
       (!o.t.length || o.t.includes(p.t)) && (!o.c.length || o.c.includes(p.c)) &&
       (!o.g.length || (p.g || []).some((g) => o.g.includes(String(g)))) &&
       p.d >= o.d0 - 1e-9 && p.d <= o.d1 + 1e-9 && !(o.af && !p.af) && !(o.fresh && attempted(p.i)));

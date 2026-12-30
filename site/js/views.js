@@ -82,7 +82,7 @@
   };
 
   App.randomAtLevel = function (level) {
-    const pool = App.P.filter((p) => visible(p) && p.a && Math.abs(p.d - level) <= 1 && !(App.att(p.i) && App.att(p.i).s === 'c'));
+    const pool = App.P.filter((p) => visible(p) && p.a && !(App.plan && App.plan.reserved(p)) && Math.abs(p.d - level) <= 1 && !(App.att(p.i) && App.att(p.i).s === 'c'));
     if (!pool.length) { App.toast('No unsolved problems near that level.'); return; }
     const p = pool[Math.floor(Math.random() * pool.length)];
     App.setListContext([p.i], 'Random at level ' + level, '#/');
@@ -555,7 +555,7 @@
     const g = new Set(p.g || []);
     const scored = [];
     for (const q of App.P) {
-      if (q.i === p.i || q.t !== p.t || !visible(q) || Math.abs(q.d - p.d) > 2) continue;
+      if ((App.plan && App.plan.reserved(q)) || q.i === p.i || q.t !== p.t || !visible(q) || Math.abs(q.d - p.d) > 2) continue;
       const shared = (q.g || []).filter((x) => g.has(x)).length;
       if (!shared) continue;
       scored.push([shared * 2 - Math.abs(q.d - p.d) / 3 + Math.random() * 0.8 - (App.att(q.i) && App.att(q.i).s === 'c' ? 2 : 0), q]);
