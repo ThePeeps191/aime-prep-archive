@@ -93,7 +93,10 @@
   const PAGE = 40;
   V.browse = function (el, qs) {
     const f = App.qsToFilters(qs);
-    const all = App.filterProblems(f);
+    const waiting = f.sol && !App.bookSearch.ready();
+    const all = waiting ? [] : App.filterProblems(f);
+    const focused = document.activeElement;
+    const restore = focused && el.contains(focused) && ['fq', 'fsol'].includes(focused.id);
     App.setListContext(all.map((p) => p.i), 'Browse results', '#/browse' + (qs ? '?' + qs : ''));
     const pages = Math.max(1, Math.ceil(all.length / PAGE));
     f.page = Math.min(Math.max(1, f.page || 1), pages);
@@ -120,6 +123,8 @@
           <summary class="filters-summary">Filters${qs ? ' (active)' : ''}</summary>
           <h3>Search</h3>
           <input type="search" id="fq" placeholder="words, e.g. tangent circle" value="${esc(f.q)}">
+          <h3><label for="fsol">Three Digits solution</label></h3>
+          <input type="search" id="fsol" placeholder="phrase, e.g. Vieta jumping" value="${esc(f.sol)}">
           <h3>Contest</h3><div class="filter-chips">${contestChips}</div>
           <h3>Topic</h3><div class="filter-chips">${topicChips}</div>
           <h3>Sub-topic</h3><div class="filter-chips">${tagChips}</div>
@@ -147,7 +152,7 @@
         </details></aside>
         <section>
           <div class="results-head">
-            <span class="count">${all.length.toLocaleString()} problems</span>
+            <span class="count" role="status">${waiting ? 'Searching…' : all.length.toLocaleString() + (all.length === 1 ? ' problem' : ' problems')}</span>
             <span class="spacer"></span>
             <label class="check"><input type="checkbox" id="ffull" ${full ? 'checked' : ''}> Show full statements</label>
             <select id="fsort" style="width:auto">
@@ -156,7 +161,7 @@
             </select>
             ${all.length ? '<a class="btn sm primary" href="#/p/' + (slice[0] ? slice[0].i : '') + '">Practice this list →</a>' : ''}
           </div>
-          <div class="plist">${cards || '<div class="card empty">No problems match these filters.</div>'}</div>
+          <div class="plist">${waiting ? '<div class="card empty" id="solLoading" role="status">Loading Three Digits solutions…</div>' : cards || '<div class="card empty">No problems match these filters.</div>'}</div>
           ${pager}
         </section>
       </div>`;
@@ -165,10 +170,36 @@
     $$('[data-c]', el).forEach((b) => b.addEventListener('click', () => go({ c: toggle(f.c, b.dataset.c) })));
     $$('[data-t]', el).forEach((b) => b.addEventListener('click', () => go({ t: toggle(f.t, b.dataset.t), g: [] })));
     $$('[data-g]', el).forEach((b) => b.addEventListener('click', () => go({ g: toggle(f.g, b.dataset.g) })));
-    const q = $('#fq', el);
+    const q = $('#fq', el), sol = $('#fsol', el);
     let qt;
-    q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => go({ q: q.value.trim() }), 450); });
-    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(qt); go({ q: q.value.trim() }); } });
+    const search = () => {
+      clearTimeout(qt);
+      if (q.isConnected) go({ q: q.value.trim(), sol: sol.value.trim() });
+    };
+    for (const input of [q, sol]) {
+      input.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(search, 450); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+    }
+    if (restore) {
+      const fresh = focused.id === 'fq' ? q : sol;
+      fresh.focus({ preventScroll: true });
+      fresh.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+    }
+    if (waiting) {
+      const loading = $('#solLoading', el);
+      const route = App.current;
+      const current = () => loading.isConnected && route === App.current;
+      App.bookSearch.load().then(() => {
+        if (!current()) return;
+        if (sol.value.trim() !== f.sol || q.value.trim() !== f.q) search();
+        else App.route();
+      }, () => {
+        if (!current()) return;
+        $('.count', el).textContent = 'Search unavailable';
+        loading.innerHTML = 'Could not load all book solutions. <button class="btn sm">Retry</button>';
+        $('button', loading).onclick = () => App.route();
+      });
+    }
     const num = (id, key, lo, hi) => $(id, el).addEventListener('change', (e) => {
       const v = e.target.value === '' ? '' : Math.min(hi, Math.max(lo, +e.target.value));
       go({ [key]: key.startsWith('d') ? (v === '' ? (key === 'd0' ? 1 : App.DMAX) : v) : v });

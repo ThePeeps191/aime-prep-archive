@@ -32,6 +32,49 @@
   });
   const loadChapter = (n) => load('ch' + pad(n), () => (window.PREP_BOOK_CH || {})[n]);
   const loadSols = (n) => load('sol' + pad(n), () => (window.PREP_BOOK_SOL || {})[n]);
+  // Build a phrase index only on the first solution search. Use the same cached
+  // chapter files as the reader, including first-edition non-AIME solutions.
+  let index = null, loadingIndex = null;
+  const fold = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[’‘]/g, "'").replace(/[\s\u2010-\u2015-]+/g, ' ').trim();
+
+  async function buildIndex() {
+    const book = await App.loadBook();
+    if (!book) throw new Error('Book index unavailable');
+    const chapters = Object.keys(book.ch);
+    const result = new Map();
+    // Inert templates decode entities and ignore markup, attributes and links.
+    for (let k = 0; k < chapters.length; k += 5) {
+      const batch = await Promise.all(chapters.slice(k, k + 5).map(loadSols));
+      for (const solutions of batch) {
+        if (!solutions) throw new Error('Solution chapter unavailable');
+        for (const [id, solution] of Object.entries(solutions)) {
+          if (!solution.h) continue;
+          const template = document.createElement('template');
+          template.innerHTML = '<div>' + solution.h.replace(/<\/?(?:p|li|div|br|tr|td)\b[^>]*>/gi, ' ') + '</div>';
+          result.set(id, fold(template.content.firstElementChild.textContent));
+        }
+      }
+    }
+    index = result;
+  }
+
+  App.bookSearch = {
+    ready: () => index !== null,
+    load() {
+      if (!loadingIndex) loadingIndex = buildIndex().finally(() => { loadingIndex = null; });
+      return loadingIndex;
+    },
+    matching(text) {
+      const phrase = fold(text);
+      const ids = new Set();
+      if (index && phrase) {
+        for (const [id, content] of index) if (content.includes(phrase)) ids.add(id);
+      }
+      return ids;
+    },
+  };
+
   // hosted, figures come out of the image packs (App.hydrateImages)
   const figs = (h) => (App.HOSTED ? h.replace(/ src="(img\/book\/[^"]+)"/g, ' data-pimg="$1"') : h);
   const chapterOf = (item) => +item[0].split('.')[0];
