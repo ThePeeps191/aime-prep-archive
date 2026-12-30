@@ -533,11 +533,12 @@
     return p._s;
   }
   App.defaultFilters = () => ({
-    q: '', c: [], t: [], g: [], d0: 1, d1: App.DMAX, y0: '', y1: '', st: 'all', ans: false, af: false,
+    q: '', sol: '', c: [], t: [], g: [], d0: 1, d1: App.DMAX, y0: '', y1: '', st: 'all', ans: false, af: false,
     sort: 'default', page: 1,
   });
   App.filterProblems = function (f) {
     const terms = (f.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const matching = f.sol ? App.bookSearch.matching(f.sol) : null;
     const cs = new Set(f.c || []);
     const ts = new Set(f.t || []);
     const gs = (f.g || []).map(Number);
@@ -546,6 +547,7 @@
     const hideProof = state.settings.hideProof;
     const hideEst = state.settings.hideEst;
     let out = P.filter((p) => {
+      if (matching && !matching.has(p.i)) return false;
       if (cs.size && !cs.has(p.c)) return false;
       if (ts.size && !ts.has(p.t)) return false;
       if (p.d < f.d0 - 1e-9 || p.d > f.d1 + 1e-9) return false;
