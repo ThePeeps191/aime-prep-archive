@@ -85,7 +85,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
     }).then(function (res) {
-      if (res.ok && res.d.user) { location.replace('./'); return; }
+      if (res.ok && res.d.user) { location.replace('./' + (location.hash.startsWith('#mock-') ? location.hash : '')); return; }
       $('msg').textContent = MESSAGES[res.d.error] || 'Something went wrong. Try again.';
       $('submit').disabled = false;
     }).catch(function () {

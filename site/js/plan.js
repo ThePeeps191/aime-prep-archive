@@ -419,7 +419,10 @@
       $('input', row).onchange = e => { mark(i, j, e.target.checked); redraw(j); };
       $$('[data-path]', row).forEach(b => b.onclick = () => visit(i, j, b.dataset.path));
       const start = $('[data-test]', row);
-      if (start) start.onclick = () => openMock(i, j, t);
+      if (start) {
+        start.onclick = () => openMock(i, j, t);
+        if (t.source) App.tests.offerShare(start.parentElement, testFor(i, j));
+      }
       if (t.optional && !done(i, j)) {
         const choices = day.tasks.map((v, k) => !v.optional && !done(i, k) && v.type !== 'mock'
           ? '<option value="' + k + '">' + esc(v.title) + '</option>' : '').join('');

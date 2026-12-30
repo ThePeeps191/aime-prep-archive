@@ -52,6 +52,11 @@ tagged as proofs. Problems that a contest reused across rounds
   only, and a timer that auto-submits. It runs in the two-part format the AIME has from 2027 (Part 1: the 8 odd-numbered
   problems, a break, then Part 2: the 7 even-numbered ones, 90 minutes each, and no way back to Part 1) or as the
   classic 3-hour sitting. A real past AIME can be taken either way from its paper page. Code: `site/js/tests.js`.
+- **Shared mocks** — Use **Generate link** on Mock AIME to prepare a test before starting the clock. **Copy mock link**
+  also works on an existing generated mock, including one started from Plan. The link contains the 15 problem IDs
+  in order, format and time limit. Each person starts their own timer and gets their own score in Progress.
+  Opening the same link again lets you resume or see your results. With a local file, use **Copy mock code**
+  and paste it into **Mock AIME → Open code** on the other computer.
 - **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
   readable on the site, with the site's own problem cards in place of the printed statements. Each AIME problem page
   gets the book's hints (one at a time) and its solution; opening the solution counts as a reveal, a hint does not.
