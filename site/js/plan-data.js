@@ -105,10 +105,12 @@
     }
     return { ...plan, toggle: later(a.toggle, b.toggle), checks };
   }
-  // An unfinished plan test can be resumed on another device. A stale
+  // An unfinished mock or plan test can be resumed on another device. A stale
   // device can neither unsubmit a test nor reopen its closed first part.
   function newerTest(t, mine) {
-    if (!mine || mine.finished || !t.meta?.planId || t.meta.planId !== mine.meta?.planId) return false;
+    if (!mine || mine.finished) return false;
+    if (t.meta?.planId !== mine.meta?.planId) return false;
+    if (!t.meta?.planId && (t.kind !== 'mock' || mine.kind !== 'mock')) return false;
     if (t.part !== mine.part) return (t.part || 0) > (mine.part || 0);
     return (t.edited || 0) > (mine.edited || 0);
   }

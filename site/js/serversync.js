@@ -111,7 +111,7 @@
     } else if (res.status === 401) {
       ready = false;
       setStatus('error', 'you are signed out.');
-      location.replace('login.html');
+      location.replace('login.html' + (location.hash.startsWith('#mock-') ? location.hash : ''));
     } else {
       setStatus('offline');
     }

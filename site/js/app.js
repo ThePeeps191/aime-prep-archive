@@ -25,6 +25,7 @@
     // Drill was replaced by Practice: old drill links open Practice with the same topic / sub-topic
     [/^\/drill(?:\?(.*))?$/, (m) => App.navigate('/practice' + (m[1] ? '?' + m[1] : '')), 'practice'],
     [/^\/mock$/, () => App.tests.mockView(appEl), 'mock'],
+    [/^\/mock\/(.*)$/, (m) => App.tests.sharedView(appEl, m[1]), 'mock'],
     [/^\/test\/([^/?]+)(?:\/(\d+))?$/, (m) => App.tests.view(appEl, m[1], m[2]), (m) => {
       const t = App.tests.get(m[1]);
       return ({ practice: 'practice', drill: 'practice', paper: 'papers' })[t && t.kind] || 'mock';
@@ -54,6 +55,7 @@
     if (head === 'drill') return toPlain('/practice' + (qs ? '?' + qs : ''));
     if (head === 'browse' || head === 'practice') { memo[head] = qs || ''; saveMemo(); return head; }
     if (head === 'p' || head === 'paper' || head === 'test') return head + '-' + enc(parts[1] || '');
+    if (head === 'mock' && parts[1]) return 'mock-' + parts[1];
     if (head === 'handout') return 'handout-' + (parts[1] || '');
     if (head === 'book') return parts.filter(Boolean).join('-');      // book, book-5, book-5-5.12
     if (head === 'papers') return parts[1] ? 'papers-' + parts[1] : 'papers';
@@ -69,6 +71,7 @@
     if ((m = h.match(/^p-(.+)$/))) return '/p/' + dec(m[1]);
     if ((m = h.match(/^paper-(.+)$/))) return '/paper/' + dec(m[1]);
     if ((m = h.match(/^test-(.+)$/))) return '/test/' + dec(m[1]);
+    if (h.startsWith('mock-')) return '/mock/' + h.slice(5);
     if ((m = h.match(/^handout-(.+)$/))) return '/handout/' + m[1];
     if ((m = h.match(/^book-(\d+)(?:-(.+))?$/))) return '/book/' + m[1] + (m[2] ? '/' + m[2] : '');
     if ((m = h.match(/^papers-(.+)$/))) return '/papers/' + m[1];
@@ -123,8 +126,13 @@
     try { history.replaceState(history.state, '', '#' + toPlain(route)); App.current = route; } catch (e) { /* not allowed here */ }
   };
 
+  function readHash() {
+    const raw = location.hash.slice(1);
+    // Mock codes use only URL-safe characters. Pass damaged links to the validator.
+    return raw.startsWith('mock-') ? raw : decodeURIComponent(raw);
+  }
   window.addEventListener('hashchange', () => {
-    const h = decodeURIComponent(location.hash.slice(1));
+    const h = readHash();
     if (h !== toPlain(App.current) || h.startsWith('/')) App.current = fromPlain(h);
     render();
   });
@@ -190,7 +198,13 @@
   // ---------------------------------------------------------------- boot
   function start(data) {
     App.setData(data);
-    App.current = fromPlain(decodeURIComponent(location.hash.slice(1)));
+    App.current = fromPlain(readHash());
+    if (App.current.startsWith('/mock/') && App.sync) {
+      // Check for an existing attempt on this account before offering a new start.
+      appEl.textContent = 'Opening shared mock…';
+      App.sync.start().then(() => { if (App.current.startsWith('/mock/')) render(); });
+      return;
+    }
     render();
     if (App.sync) App.sync.start();
   }
