@@ -120,7 +120,17 @@
           ${seen ? '<p class="hint">You’ve attempted ' + seen + ' of these problems before.</p>' : ''}
           ${reserved ? '<p><b>This mock includes problems from a paper reserved in your Plan.</b></p>' : ''}`}
         <div class="row" style="justify-content:center"><button class="btn primary lg" id="startShared">${label}</button></div>
-      </section>`;
+      </section>
+      ${previous ? '' : '<details class="mock-preview" id="preview"><summary class="btn">See the problems first</summary><div class="plist"></div></details>'}`;
+    // A look at the paper before the clock starts. As in the test, no sources or difficulties. Once the mock has
+    // begun there is no preview, so it can't show Part 2 early or reopen Part 1.
+    if (!previous) $('#preview', el).ontoggle = (e) => {
+      const list = $('.plist', e.target);
+      if (!e.target.open || list.innerHTML) return;
+      list.innerHTML = problems.map((p, i) => '<div class="card"><h2>Problem ' + (i + 1) + '</h2>' +
+        App.statementHTML(p, p.x && !p.m ? 'text' : 'orig') + '</div>').join('');
+      App.renderMath(list);
+    };
     const button = $('#startShared', el);
     addCopyButton(button.parentElement, paper, 'lg');
     button.onclick = () => {

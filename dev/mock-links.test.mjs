@@ -47,6 +47,11 @@ test('only an ordered mock, its time and its format travel with the link', async
   assert.match(view.innerHTML, /62 min per part/);
   assert.match(view.innerHTML, /reserved/);
   assert.match(view.innerHTML, /attempted 1/);
+  // looking at the problems first shows all 15 in order and starts nothing
+  Object.assign(App, { statementHTML: p => '[' + p.i + ']', renderMath() {} });
+  start.ontoggle({ target: { open: true } });
+  assert.deepEqual(start.innerHTML.match(/(?<=\[).*?(?=\])/g), ids);
+  assert.equal(App.state.tests.length, 0);
   start.onclick();
   const t = App.state.tests[0];
   assert.deepEqual([...t.ids], ids);
@@ -58,6 +63,7 @@ test('only an ordered mock, its time and its format travel with the link', async
   for (const field of ['meta', 'answers', 'flags', 'results']) assert.deepEqual(Object.keys(t[field]), []);
   open(code);
   assert.match(view.innerHTML, /Resume/);
+  assert.doesNotMatch(view.innerHTML, /See the problems first/);
   start.onclick();
   assert.equal(App.current, '/test/' + t.id);
   t.results[ids[3]] = 'c';

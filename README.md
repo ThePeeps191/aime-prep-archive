@@ -54,7 +54,8 @@ tagged as proofs. Problems that a contest reused across rounds
   classic 3-hour sitting. A real past AIME can be taken either way from its paper page. Code: `site/js/tests.js`.
 - **Shared mocks** — Use **Generate link** on Mock AIME to prepare a test before starting the clock. **Copy mock link**
   also works on an existing generated mock, including one started from Plan. The link contains the 15 problem IDs
-  in order, format and time limit. Each person starts their own timer and gets their own score in Progress.
+  in order, format and time limit. **See the problems first** shows them before you start, without starting the clock.
+  Each person starts their own timer and gets their own score in Progress.
   Opening the same link again lets you resume or see your results. With a local file, use **Copy mock code**
   and paste it into **Mock AIME → Open code** on the other computer.
 - **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
