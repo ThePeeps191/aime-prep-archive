@@ -436,12 +436,13 @@
       $('#checkBtn', el).addEventListener('click', check);
       $('#ansIn', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
     }
-    $('#revealBtn', el).addEventListener('click', () => {
-      showAnswer();
+    // the answer was revealed, by "Show answer" or by the book's solution: logged unless you have solved it
+    const revealed = () => {
       const cur = App.att(p.i);
       if (!cur || cur.s !== 'c') App.record(p.i, 'r');
       refreshAtt();
-    });
+    };
+    $('#revealBtn', el).addEventListener('click', () => { showAnswer(); revealed(); });
     $('#markC', el).addEventListener('click', () => { App.record(p.i, 'c', null, unjudged); unjudged = ''; refreshAtt(); App.toast('Marked as solved'); });
     $('#markW', el).addEventListener('click', () => {
       const cur = App.att(p.i);
@@ -458,12 +459,12 @@
     });
     let nt;
     $('#note', el).addEventListener('input', (e) => { clearTimeout(nt); nt = setTimeout(() => App.setNote(p.i, e.target.value), 400); });
-    // looking at a solution counts as a reveal, unless a result is already recorded
+    // looking at a worked solution counts as a reveal, unless a result is already recorded
     const gaveUp = () => {
       const cur = App.att(p.i);
       if (!cur || !cur.s || cur.s === 'v') { App.record(p.i, 'r'); refreshAtt(); }
     };
-    if ($('#bookCard', el)) App.bookCard($('#bookCard', el), p, gaveUp);
+    if ($('#bookCard', el)) App.bookCard($('#bookCard', el), p, revealed);
     if (p.s) {
       $('#solBtn', el).addEventListener('click', async () => {
         const box = $('#sols', el);

@@ -59,7 +59,8 @@ tagged as proofs. Problems that a contest reused across rounds
   and paste it into **Mock AIME → Open code** on the other computer.
 - **Book**: *Three Digits* (2nd edition), a 38-chapter AIME course that uses every AIME problem once. The chapters are
   readable on the site, with the site's own problem cards in place of the printed statements. Each AIME problem page
-  gets the book's hints (one at a time) and its solution; opening the solution counts as a reveal, a hint does not.
+  gets the book's hints (one at a time) and its solution; opening the solution counts as revealing the answer
+  (also after a wrong answer, but not once you have solved it), a hint does not.
   The checkmark beside a chapter in the contents marks it as done; it is saved and synced with the rest of your progress.
   Each chapter ends with a "Non-AIME Problems" section that the PDF does not have: 10 to 15 problems from the other
   contests, numbered N1, N2, ... and listed in `pipeline/book_extra.json` (after a change, run `build_book.py`).
