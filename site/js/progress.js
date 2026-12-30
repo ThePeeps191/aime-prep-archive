@@ -148,6 +148,7 @@
         <div class="row">${App.sync && App.sync.user ? '<a class="btn" href="#/profile/' + esc(App.sync.user) + '">Your profile</a>' : ''}<a class="btn" href="#/history">Full history</a><button class="btn" id="exportBtn">Export</button><label class="btn" for="importIn">Import</label><input type="file" id="importIn" accept="application/json" class="hide"><button class="btn bad" id="resetBtn">Reset</button></div></div>
       <div id="resetBox"></div>
       <div id="exportBox"></div>
+      <div id="planSettings"></div>
       ${kpis}
       <div class="grid grid-2 section">
         <div class="card chart-card"><h3>Solved by topic and difficulty</h3><div class="sub">Darker means more solved. Click a cell to practise unsolved problems there.</div>${heat}</div>
@@ -161,6 +162,8 @@
           ${recentMissed ? '<div class="hint" style="margin-bottom:6px">Most recent misses</div><div class="row" style="gap:6px">' + recentMissed + '</div>' : '<p class="hint">Problems you miss or reveal show up here for another try.</p>'}
         </div>
       </div>`;
+
+    if (App.plan) App.plan.settings($('#planSettings', el));
 
     // delete one test or practice session (confirmed in its own row)
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => {
@@ -201,6 +204,7 @@
       try {
         const s = JSON.parse(txt);
         if (!s || typeof s.attempts !== 'object') throw new Error('bad file');
+        if (s.plan && App.plan) s.plan = App.plan.restore(s.plan);
         Object.assign(App.state, s);
         App.upgradeScale(App.state.settings);
         App.save();
@@ -216,6 +220,7 @@
     $('#resetBtn', el).addEventListener('click', () => {
       $('#resetBox', el).innerHTML = '<div class="confirm-bar">This erases all your progress, notes and tests' + (App.sync && App.sync.status === 'synced' ? ', here and in your synced account' : ' in this browser') + '. <button class="btn sm bad" id="resetYes">Erase everything</button><button class="btn sm" id="resetNo">Cancel</button></div>';
       $('#resetYes', el).onclick = () => {
+        if (App.plan) App.plan.reset();
         App.state.attempts = {}; App.state.tests = []; App.state.chapters = {};
         App.save();
         // a server copy is merged on every save, so tell it to replace its copy instead

@@ -241,6 +241,7 @@
     if (status === 'r') App.addHist(a, 'r');
     a.t = Date.now();
     Object.assign(a, extra || {});
+    if (status === 'c' && App.plan) App.plan.solved(id);
     state.attempts[id] = a;
     App.save();
     return a;

@@ -29,6 +29,7 @@
       const t = App.tests.get(m[1]);
       return ({ practice: 'practice', drill: 'practice', paper: 'papers' })[t && t.kind] || 'mock';
     }],
+    [/^\/plan(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.plan.view(appEl, m[1]), 'plan'],
     [/^\/progress$/, () => App.views.progress(appEl), 'progress'],
     [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.views.history(appEl, m[1]), 'history'],
     [/^\/leaderboard$/, () => App.views.leaderboard(appEl), 'leaderboard'],
@@ -56,6 +57,7 @@
     if (head === 'handout') return 'handout-' + (parts[1] || '');
     if (head === 'book') return parts.filter(Boolean).join('-');      // book, book-5, book-5-5.12
     if (head === 'papers') return parts[1] ? 'papers-' + parts[1] : 'papers';
+    if (head === 'plan') return parts[1] ? 'plan-' + parts[1] : 'plan';
     if (head === 'history') return parts[1] ? 'history-' + parts[1] : 'history';      // history-2026-01-31
     if (head === 'profile') return 'profile-' + (parts[1] || '');
     return head;
@@ -70,6 +72,7 @@
     if ((m = h.match(/^handout-(.+)$/))) return '/handout/' + m[1];
     if ((m = h.match(/^book-(\d+)(?:-(.+))?$/))) return '/book/' + m[1] + (m[2] ? '/' + m[2] : '');
     if ((m = h.match(/^papers-(.+)$/))) return '/papers/' + m[1];
+    if ((m = h.match(/^plan-(.+)$/))) return '/plan/' + m[1];
     if ((m = h.match(/^history-(.+)$/))) return '/history/' + m[1];
     if ((m = h.match(/^profile-(.+)$/))) return '/profile/' + m[1];
     if (h === 'browse' || h === 'practice') return '/' + h + (memo[h] ? '?' + memo[h] : '');
@@ -82,6 +85,7 @@
   App.current = '/';
   let lastRendered = null;
   function render() {
+    if (App.plan) App.plan.beforeRoute();
     const r = App.current;
     App.keys = null;
     for (const [re, fn, nav] of routes) {
@@ -92,6 +96,7 @@
       let stay = false;                               // a view returns true when it only moved within its page
       try {
         stay = fn(m) === true;
+        if (App.plan) App.plan.afterRoute(appEl);
       } catch (e) {
         console.error(e);
         appEl.innerHTML = '<div class="card empty">Something went wrong rendering this page.<br><code>' + App.esc(e.message) + '</code></div>';

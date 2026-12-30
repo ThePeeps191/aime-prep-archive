@@ -54,7 +54,7 @@
       if (v.h && v.h.length) c.h = v.h;
       attempts[id] = c;
     }
-    return { attempts, tests: (st.tests || []).slice(0, 200), deleted: App.deletions(), chapters: st.chapters || {} };
+    return { attempts, plan: st.plan, tests: (st.tests || []).slice(0, 200), deleted: App.deletions(), chapters: st.chapters || {} };
   }
 
   // same rules as the server (lib/progress.js); returns true if local progress changed
@@ -63,6 +63,7 @@
     if (!prog) return false;
     let changed = App.mergeDeleted(prog.deleted);
     if (App.mergeChapters(prog.chapters)) changed = true;
+    if (App.plan.merge(prog.plan)) changed = true;
     const gone = App.deletions();
     for (const [id, v] of Object.entries(prog.attempts || {})) {
       const mine = st.attempts[id];
@@ -74,7 +75,7 @@
     for (const t of prog.tests || []) {
       if (gone.tests[t.id]) continue;
       const mine = have.get(t.id);
-      if (!mine || (t.finished && !mine.finished)) {
+      if (!mine || (t.finished && !mine.finished) || PlanData.newerTest(t, mine)) {
         if (mine) st.tests.splice(st.tests.indexOf(mine), 1);
         st.tests.push(t);
         testsChanged = true;
@@ -131,9 +132,13 @@
     }
     lastSent = json;
     S.user = res.data.user || S.user;
+    const beforeMerge = JSON.stringify(build());
     if (mergeIn(res.data.progress)) {           // another device added something meanwhile
       App.saveLocal();
-      lastSent = JSON.stringify(build());
+      // Changes made while PUT was in flight must still reach the next save.
+      if (beforeMerge !== json) schedule(500);
+      else lastSent = JSON.stringify(build());
+      if (/^\/(plan|progress|$)/.test(App.current)) App.route();
     }
     setStatus('synced');
   }
@@ -181,6 +186,7 @@
   // local progress belongs to whoever signed in last on this browser; never mix two accounts
   const OWNER = 'aimeprep.syncUser';
   function clearLocalProgress() {
+    delete App.state.plan;
     App.state.attempts = {}; App.state.tests = []; App.state.deleted = {}; App.state.chapters = {};
     App.saveLocal();
     try { localStorage.removeItem('aimeprep.practice'); } catch (e) { /* ignore */ }

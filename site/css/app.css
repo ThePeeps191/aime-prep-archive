@@ -569,3 +569,87 @@ img.img-loading { min-height: 60px; min-width: 200px; background: var(--surface-
   .ho-sol, .bk-side, .bk-how { display: none; }
   .stmt-img { filter: none !important; mix-blend-mode: normal !important; }
 }
+
+/* Private study plan. Uses the same palette in dark, light and system themes. */
+.pl-page, .pl-home, .pl-editor, .pl-settings { overflow-wrap: anywhere; }
+.pl-page { max-width: 1100px; margin: auto; }
+.pl-page .page-head { align-items: center; margin-bottom: 12px; }
+.pl-page .page-head > div:first-child { flex: 1 1 440px; }
+.pl-page h1, .pl-day h2 { font-family: var(--serif); }
+.pl-page h1 { margin: 4px 0; font-size: clamp(27px, 4vw, 36px); }
+.pl-settings { margin: 0 0 16px; }
+.pl-settings summary, .pl-editor summary, .pl-extra summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.pl-settings .row, .pl-settings-status, .pl-preview:not(:empty) { margin-top: 12px; }
+.pl-preview { color: var(--bad); }
+.pl-import { padding: 14px; background: var(--surface-2); border-radius: var(--radius); color: var(--fg); }
+.pl-kicker { text-transform: uppercase; letter-spacing: .085em; font-weight: 700; font-size: 11px; color: var(--accent); }
+.pl-home { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-bottom: 20px; border-left: 4px solid var(--accent); }
+.pl-home h2 { margin: 3px 0; }
+.pl-home > :first-child { flex: 1 1 280px; }
+.pl-home-meta { min-width: min(200px, 100%); color: var(--fg-2); font-size: 13px; }
+.pl-meter { border: none; appearance: none; width: 100%; height: 6px; display: block; background: var(--surface-3); overflow: hidden; border-radius: 9px; }
+.pl-meter::-webkit-progress-bar { background: var(--surface-3); }
+.pl-meter::-webkit-progress-value { background: var(--good); border-radius: 9px; }
+.pl-meter::-moz-progress-bar { background: var(--good); }
+.pl-home .pl-meter { margin-top: 8px; }
+.pl-grid { display:grid; grid-template-columns: minmax(240px, 30%) minmax(0, 1fr); align-items:start; gap:20px; margin-top:22px; }
+.pl-rail { padding: 12px; position: sticky; top: 74px; }
+.pl-rail > .row { padding: 2px 6px 12px; }
+.pl-rail h3, .pl-editor h2, .pl-editor h3 { margin: 0; }
+.pl-rail nav { position: relative; display:flex; flex-direction:column; max-height: min(62vh,600px); overflow:auto; }
+.pl-rail nav a { color:var(--fg-2); padding:12px 9px; border-radius:7px; display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:center; }
+.pl-rail nav b { grid-column:1; line-height:1.35; font-size:14px; font-weight:600; }
+.pl-rail nav small { grid-area:1/2/3; font-variant-numeric:tabular-nums; }
+.pl-rail nav span { font-size:12px; }
+.pl-rail nav a:hover { background:var(--surface-2); text-decoration:none; }
+.pl-rail nav a[aria-current] { color:var(--accent); background:var(--accent-soft); }
+.pl-catch { display:block; padding:10px 4px 0; font-size:13px; }
+.pl-day { padding:clamp(16px, 3vw, 28px); }
+.pl-day h2 { margin:14px 0 8px; font-size:26px; line-height:1.2; }
+.pl-day p { margin:4px 0 10px; color:var(--fg-2); font-size:14px; }
+.pl-budget, .pl-finish { margin:18px 0 6px; padding:12px; border-radius:8px; color:var(--good); background:var(--good-soft); font-size:13px; }
+.pl-budget { display:flex; gap:14px; align-items:center; font-variant-numeric:tabular-nums; }
+.pl-budget progress { flex:1; min-width:20px; }
+.pl-list { padding:0; margin:0; }
+.pl-task { display:grid; grid-template-columns:24px minmax(0,1fr); gap:12px; padding:19px 0; border-bottom:1px solid var(--border); }
+.pl-task input[type=checkbox] { width:21px; height:21px; margin:0; cursor:pointer; accent-color:var(--good); }
+.pl-task h3 { font-size:17px; margin:4px 0; }
+.pl-task .row { gap:6px; }
+.pl-task .btn { white-space:normal; text-align:left; min-height:32px; }
+.pl-task.is-done h3, .pl-task.is-done .pl-kicker { color:var(--good); }
+.pl-extra { padding-top:17px; }
+.pl-extra summary { font-size:14px; }
+.pl-swap { width:auto; max-width:100%; font-size:13px; }
+#planReturn { position:fixed; display:flex; gap:12px; align-items:center; inset:auto 0 0; padding:11px max(16px, (100% - 1080px)/2) calc(11px + env(safe-area-inset-bottom, 0px)); z-index:18; background:var(--surface); border-top:1px solid var(--border); box-shadow:var(--shadow-lg); }
+#planReturn span { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; color:var(--fg-2); }
+.pl-blind .problem-title .diff, .pl-blind .problem-title > :not(h1), .pl-blind .problem-title + .row .chip,
+.pl-blind .bk-where, .pl-blind .side .card:not(:has(#note)), .pl-blind #past { display:none; }
+.pl-editor { color:var(--fg); border-radius:var(--radius); border:1px solid var(--border); background:var(--surface); width:min(770px,96vw); max-width:96vw; padding:0; box-shadow:var(--shadow-lg); }
+.pl-editor::backdrop { background:rgb(10 18 35 / .55); }
+.pl-editor[open] { display:flex; flex-direction:column; max-height:90dvh; }
+.pl-editor > header { padding:14px 18px; border-bottom:1px solid var(--border); }
+.pl-editor h2 { font-size:19px; }
+.pe-scroll { overflow:auto; padding:16px; overscroll-behavior:contain; }
+.pe-config { margin-bottom:14px; }
+.pe-day { margin:14px 0 20px; }
+.pe-day .field:last-child, #pe-day, .pe-type { flex:1 1 185px; min-width:0; }
+.pe-task { margin:12px 0; border-radius:9px; padding:14px; background:var(--surface-2); border:1px solid var(--border); }
+.pl-editor .field, .pe-options > *, .pe-opt { margin-top:8px; }
+.pl-editor input[type=date] { padding:6px; font:inherit; border-radius:6px; color:var(--fg); background:var(--surface); border:1px solid var(--border); }
+.pl-editor input[type=number] { width:82px; }
+#pe-error:not(:empty) { padding:12px; background:var(--bad-soft); color:var(--bad); }
+@media (min-width:1251px) { .nav:has([data-nav=plan]:not(.hide)) a { padding-inline:7px; } }
+@media (max-width:860px) {
+  .pl-grid { display:block; margin-top:12px; }
+  .pl-rail { position:static; margin-bottom:14px; padding:10px; }
+  .pl-rail nav { flex-direction:row; }
+  .pl-rail nav a { flex:0 0 128px; display:flex; flex-direction:column; align-items:start; padding:8px; }
+  .pl-rail nav b { font-size:12px; }
+  .pl-rail nav small { display:none; }
+  .pl-rail .row { padding-bottom:6px; }
+  #planReturn span:not(.spacer) { display:none; }
+  #planReturn { font-size:13px; }
+  .pl-editor .row { gap:6px; }
+  .pl-editor .btn { padding:6px 8px; }
+  .nav.open { max-height:calc(100dvh - 56px); overflow:auto; }
+}

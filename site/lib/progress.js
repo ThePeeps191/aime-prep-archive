@@ -6,6 +6,9 @@
 // applied to both copies before merging, so an old copy on another device can't bring them back. Book chapters
 // ticked off are { chapter: time ticked, or minus the time unticked }; the later change wins.
 
+import '../js/plan-data.js';
+const PlanData = globalThis.PlanData;
+
 export const MAX_TESTS = 200;
 const MAX_DELETED = 5000;     // per kind; the newest are kept
 const HIST_MAX = 200;
@@ -24,6 +27,8 @@ const newest = (entries) => Object.fromEntries(entries.sort((x, y) => y[1] - x[1
 export function clean(body) {
   const out = emptyProgress();
   if (!isObj(body)) return out;
+  const plan = PlanData.clean(body.plan);
+  if (plan) out.plan = plan;
   if (isObj(body.attempts)) {
     for (const [id, a] of Object.entries(body.attempts)) {
       if (!isObj(a) || id.length > 120) continue;
@@ -161,7 +166,7 @@ function mergeDeleted(x, y) {
 function applyDeleted(p, deleted) {
   const attempts = { ...p.attempts };
   for (const [id, time] of Object.entries(deleted.attempts)) if (attempts[id]) attempts[id] = scrubAttempt(attempts[id], time);
-  return { attempts, tests: p.tests.filter((t) => !deleted.tests[t.id]), activity: { ...p.activity }, deleted, chapters: { ...p.chapters } };
+  return { ...p, attempts, tests: p.tests.filter((t) => !deleted.tests[t.id]), activity: { ...p.activity }, deleted, chapters: { ...p.chapters } };
 }
 
 // Progress -> Reset: the incoming copy replaces the stored one, but earlier deletions are still remembered
@@ -172,6 +177,8 @@ export function replaceWith(base, incoming) {
 export function merge(base, other) {
   const deleted = mergeDeleted(base.deleted, other.deleted);
   const out = applyDeleted(base, deleted), incoming = applyDeleted(other, deleted);
+  const plan = PlanData.merge(base.plan, other.plan);
+  if (plan) out.plan = plan;
   for (const [id, v] of Object.entries(incoming.attempts)) {
     out.attempts[id] = mergeAttempt(out.attempts[id], v);
   }
@@ -179,7 +186,7 @@ export function merge(base, other) {
   for (const t of incoming.tests) {
     const mine = have.get(t.id);
     if (!mine) { out.tests.push(t); have.set(t.id, t); }
-    else if (t.finished && !mine.finished) { out.tests[out.tests.indexOf(mine)] = t; have.set(t.id, t); }
+    else if ((t.finished && !mine.finished) || PlanData.newerTest(t, mine)) { out.tests[out.tests.indexOf(mine)] = t; have.set(t.id, t); }
   }
   out.tests.sort((x, y) => (y.created || 0) - (x.created || 0));
   out.tests = out.tests.slice(0, MAX_TESTS);
