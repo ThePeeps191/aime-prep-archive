@@ -1,10 +1,11 @@
 // /api/people: the leaderboard and user profiles, for signed-in users only.
 //   GET             -> { me, users: [{ user, solved, aime, tried, week, best, active }] }
+//   GET ?since=time -> { me, day: [{ user, solved, aime }] }, problems solved since then (at most a day or so ago)
 //   GET ?user=name  -> { me, user, joined, progress } or 404; progress holds results only (lib/people.js)
 import { sessionUser, normName, validName, listAccounts, accountCreated } from '../lib/auth.js';
 import { parse } from '../lib/progress.js';
-import { redisConfig, redis, keysFor, read } from '../lib/store.js';
-import { boardRow, publicProfile } from '../lib/people.js';
+import { redisConfig, redis, keysFor, read, readSolves } from '../lib/store.js';
+import { boardRow, dayRows, publicProfile } from '../lib/people.js';
 
 const BATCH = 8;              // progress copies per Redis call: one can be a few hundred kB
 const KEEP = 10000;           // ms a leaderboard is reused by the same server instance
@@ -33,8 +34,13 @@ export async function GET(request) {
   if (!cfg) return json({ error: 'storage_not_configured' }, 503);
   const me = await sessionUser(request, process.env);
   if (!me) return json({ error: 'signed_out' }, 401);
-  const asked = new URL(request.url).searchParams.get('user');
+  const query = new URL(request.url).searchParams, asked = query.get('user'), since = query.get('since');
   try {
+    if (since != null) {
+      // a day can last 25 hours when the clocks change
+      if (!(+since > Date.now() - 26 * 36e5)) return json({ error: 'bad_since' }, 400);
+      return json({ me, day: dayRows(await readSolves(cfg), +since) });
+    }
     if (asked == null) return json({ me, users: await board(cfg) });
     const user = normName(asked);
     const joined = validName(user) ? await accountCreated(cfg, user) : null;

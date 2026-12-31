@@ -38,23 +38,8 @@
     const tests = st.tests.filter((t) => t.finished);
     const mocks = tests.filter((t) => t.kind === 'mock' || (t.kind === 'paper' && t.aimeFormat));
     const best = mocks.reduce((m, t) => Math.max(m, App.tests.scoreOf(t).correct), 0);
-    // the History entries per day: { c, w, r }
-    const byDay = {};
-    (mine ? App.submissions() : App.submissions(st)).forEach((r) => {
-      if (!r.time) return;
-      const k = App.dayKey(new Date(r.time));
-      byDay[k] = byDay[k] || { c: 0, w: 0, r: 0 };
-      byDay[k][r.code]++;
-    });
-    const streak = (() => {         // days in a row with an answer submitted; looking answers up doesn't count
-      let n = 0;
-      const d = new Date();
-      for (;;) {
-        const k = App.dayKey(d), v = byDay[k];
-        if (v && v.c + v.w) { n++; d.setDate(d.getDate() - 1); } else if (n === 0 && k === App.today()) { d.setDate(d.getDate() - 1); } else break;
-      }
-      return n;
-    })();
+    const byDay = App.countDays(mine ? App.submissions() : App.submissions(st));      // the History entries per day
+    const streak = App.streak(byDay);
 
     // ------- heatmap: topic x difficulty band, solved counts
     const topics = Object.keys(App.TOPICS);

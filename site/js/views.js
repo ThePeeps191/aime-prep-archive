@@ -40,7 +40,9 @@
     const recent = Object.entries(App.state.attempts).filter(([, a]) => a.s && a.s !== 'v').sort((a, b) => b[1].t - a[1].t).slice(0, 6)
       .map(([id, a]) => App.byId.get(id) ? '<a class="chip" href="#/p/' + id + '">' + esc(App.shortTitle(App.byId.get(id))) + ' ' + App.statusPill(id) + '</a>' : '').join(' ');
 
+    const daily = App.daily();
     el.innerHTML = `
+      ${daily.countdown}
       <section class="hero">
         <div class="card">
           <h1>Prepare for the AIME with ${P.length.toLocaleString()} past problems</h1>
@@ -64,6 +66,7 @@
           <div class="kpi"><div class="v">${solved.toLocaleString()}</div><div class="k">Solved by you</div></div>
         </div>
       </section>
+      ${daily.today}
       ${recent ? '<div class="section"><div class="section-title"><h2>Recently worked on</h2><a href="#/progress">All progress →</a></div><div class="row">' + recent + '</div></div>' : ''}
       <div class="section"><div class="section-title"><h2>Difficulty scale</h2><span class="muted">From the book <a href="#/book">Three Digits</a></span></div><div class="scale">${scale}</div></div>
       <div class="section"><div class="section-title"><h2>Topics</h2><span>${App.HANDOUTS ? '<a href="#/handouts">Handouts</a> · ' : ''}<a href="#/topics">Sub-topics →</a></span></div><div class="row">${topics}</div></div>
@@ -79,6 +82,7 @@
     lvl.addEventListener('change', () => { App.state.settings.level = +lvl.value; App.save(); });
     upd();
     $('#levelBtn', el).addEventListener('click', () => App.randomAtLevel(+lvl.value));
+    daily.start(el);
   };
 
   App.randomAtLevel = function (level) {

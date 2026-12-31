@@ -6,7 +6,8 @@
 // UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN). Concurrent saves are safe: see lib/store.js.
 import { sessionUser } from '../lib/auth.js';
 import { clean, parse, merge, replaceWith } from '../lib/progress.js';
-import { redisConfig, read, save } from '../lib/store.js';
+import { redisConfig, read, save, saveSolves } from '../lib/store.js';
+import { recentSolves } from '../lib/people.js';
 
 const MAX_BODY = 4 * 1024 * 1024;
 
@@ -48,6 +49,8 @@ export async function PUT(request) {
   try {
     const stored = await save(s.cfg, s.user, (raw) => (replace ? replaceWith : merge)(parse(raw), incoming));
     if (!stored) return json({ error: 'busy' }, 409);
+    // for the daily leaderboard; the progress itself is already safe, so a failure here is only logged
+    await saveSolves(s.cfg, s.user, recentSolves(stored)).catch((e) => console.error('progress solves', e.message));
     return json({ user: s.user, progress: stored });
   } catch (e) {
     console.error('progress PUT', e.message);

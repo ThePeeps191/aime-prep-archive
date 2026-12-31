@@ -10,6 +10,8 @@ const text = (v, n) => String(v == null ? '' : v).slice(0, n);
 // a time the browser can format; clocks may run a little ahead
 const time = (v, now) => (+v > 0 && +v < now + 864e5 ? +v : 0);
 const log = (a, now) => (a.h || []).filter((e) => time(e[0], now));
+// when a solved problem was first solved (0 = not recorded)
+const solvedTime = (a, h, now) => time(a.solvedAt, now) || (h.find((e) => e[1] === 'c') || [0])[0];
 
 function finishedTests(p, now) {
   return p.tests.filter((t) => time(t.finished, now)).map((t) => {
@@ -34,8 +36,7 @@ export function boardRow(user, p, now = Date.now()) {
     if (a.s !== 'c') continue;
     row.solved++;
     if (id.startsWith('aime-')) row.aime++;
-    const at = time(a.solvedAt, now) || (h.find((e) => e[1] === 'c') || [0])[0];
-    if (at > now - WEEK) row.week++;
+    if (solvedTime(a, h, now) > now - WEEK) row.week++;
   }
   for (const t of finishedTests(p, now)) {
     row.active = Math.max(row.active, t.finished);
@@ -43,6 +44,26 @@ export function boardRow(user, p, now = Date.now()) {
     row.best = Math.max(row.best || 0, t.ids.filter((id) => (t.self[id] || t.results[id]) === 'c').length);
   }
   return row;
+}
+
+// The daily leaderboard. Everyone's day starts at their own midnight, so a user's solves of the last two days are kept
+// with their times ([[time, 1 if AIME else 0], ...]) and counted from the reader's midnight (since).
+const RECENT = 2 * 864e5, MAX_RECENT = 2000;
+export function recentSolves(p, now = Date.now()) {
+  const out = [];
+  for (const [id, a] of Object.entries(p.attempts)) {
+    if (a.s !== 'c') continue;
+    const at = solvedTime(a, log(a, now), now);
+    if (at > now - RECENT) out.push([at, id.startsWith('aime-') ? 1 : 0]);
+  }
+  return out.sort((x, y) => y[0] - x[0]).slice(0, MAX_RECENT);
+}
+// all: { user: recentSolves } -> [{ user, solved, aime }] for everyone who solved something since then, best first
+export function dayRows(all, since) {
+  return Object.entries(all).map(([user, solves]) => {
+    const own = (Array.isArray(solves) ? solves : []).filter((e) => Array.isArray(e) && e[0] >= since);
+    return { user, solved: own.length, aime: own.filter((e) => e[1]).length };
+  }).filter((r) => r.solved).sort((x, y) => y.solved - x.solved || y.aime - x.aime || (x.user < y.user ? -1 : 1));
 }
 
 export function publicProfile(p, now = Date.now()) {

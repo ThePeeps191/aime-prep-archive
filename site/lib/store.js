@@ -38,6 +38,17 @@ export async function redis(cfg, command) {
   return out.result;
 }
 
+// When each user recently solved problems (lib/people.js, recentSolves): one small hash for everyone, written with
+// every save, so the home page's daily leaderboard doesn't have to read everybody's whole progress.
+const SOLVES = 'aimeprep:solves';
+export const saveSolves = (cfg, user, solves) => redis(cfg, ['HSET', SOLVES, user, JSON.stringify(solves)]);
+// -> { user: solves }
+export async function readSolves(cfg) {
+  const flat = (await redis(cfg, ['HGETALL', SOLVES])) || [], out = {};
+  for (let i = 0; i < flat.length; i += 2) { try { out[flat[i]] = JSON.parse(flat[i + 1]); } catch (e) { /* skip it */ } }
+  return out;
+}
+
 export const keysFor = (user) => ['aimeprep:progress:' + user, 'aimeprep:rev:' + user];
 
 // -> { raw: string|null, rev: string }

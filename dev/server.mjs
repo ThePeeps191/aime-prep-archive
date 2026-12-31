@@ -36,6 +36,13 @@ function fakeRedis(cmd) {
       const prefix = String(cmd[3]).replace(/\*$/, '');
       return ['0', [...store.keys()].filter((k) => k.startsWith(prefix))];
     }
+    case 'HSET': {
+      if (!store.has(key)) store.set(key, new Map());
+      const isNew = !store.get(key).has(value);
+      store.get(key).set(value, String(cmd[3]));
+      return isNew ? 1 : 0;
+    }
+    case 'HGETALL': return store.has(key) ? [...store.get(key)].flat() : [];
     case 'DEL': return store.delete(key) ? 1 : 0;
     case 'EVAL': {
       // only the compare-and-set script from site/lib/store.js is supported

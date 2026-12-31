@@ -84,6 +84,12 @@ tagged as proofs. Problems that a contest reused across rounds
   days, accuracy or best AIME-format test. Each name opens a profile with the Progress charts, test scores and recent
   results. Any signed-in user can see them; notes, stars, typed answers and unfinished tests are never sent. Code:
   `site/js/people.js`, `site/api/people.js`, `site/lib/people.js`.
+- **Home page, every day**: days until the next AIME, a report on today's work (new problems solved, accuracy, revealed answers,
+  day streak, topics, hardest solve, finished tests, yesterday's numbers) and today's leaderboard, ranked by problems solved
+  for the first time today. A day starts at the reader's own midnight. Each save also stores the times of that user's solves
+  of the last two days in one small Redis hash (`aimeprep:solves`), so the home page doesn't read everyone's progress; the times
+  never leave the server. **Once a year:** add the next AIME's dates to `AIME` in `site/js/daily.js`; after the last
+  date listed the countdown is hidden. Code: `site/js/daily.js`, `App.dailyBoard` in `site/js/people.js`.
 - Light and dark themes. Keyboard: `←/→` previous/next, `a` focus answer, `s` star, `g r` random problem at your level.
 
 ## Difficulty scale (1–18)

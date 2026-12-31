@@ -3,7 +3,7 @@
  * The rows come from the result logs of the attempts, h = [[time, 'c' | 'w' | 'r', answer?], ...]. Answers
  * are logged since this page exists; for older entries the answer is taken from the test or practice session they
  * belong to. Results that only a saved test knows about are added from that test.
- * The activity calendar and the day streak on the Progress page count these same rows.
+ * The activity calendar, the day streak and the daily report on the home page (daily.js) count these same rows.
  */
 (function () {
   'use strict';
@@ -54,6 +54,28 @@
       }
     }
     return rows.sort((x, y) => y.time - x.time);
+  };
+
+  // rows of App.submissions -> { '2026-01-31': { c, w, r } }
+  App.countDays = function (rows) {
+    const byDay = {};
+    rows.forEach((r) => {
+      if (!r.time) return;
+      const k = App.dayKey(new Date(r.time));
+      byDay[k] = byDay[k] || { c: 0, w: 0, r: 0 };
+      byDay[k][r.code]++;
+    });
+    return byDay;
+  };
+  // days in a row with an answer submitted; looking answers up doesn't count
+  App.streak = function (byDay) {
+    let n = 0;
+    const d = new Date();
+    for (;;) {
+      const k = App.dayKey(d), v = byDay[k];
+      if (v && v.c + v.w) { n++; d.setDate(d.getDate() - 1); } else if (n === 0 && k === App.today()) { d.setDate(d.getDate() - 1); } else break;
+    }
+    return n;
   };
 
   const dayName = (time) => {

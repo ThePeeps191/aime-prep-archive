@@ -1,4 +1,4 @@
-/* people.js: the leaderboard and everyone's profile (api/people.js), for signed-in users */
+/* people.js: the leaderboard, its daily version on the home page, and everyone's profile (api/people.js), for signed-in users */
 (function () {
   'use strict';
   const App = window.App;
@@ -14,7 +14,7 @@
   const f = { by: 'solved' };
 
   async function get(query) {
-    if (App.HOSTED || !/^https?:$/.test(location.protocol)) return { status: 0 };
+    if (!App.hasPeople()) return { status: 0 };
     try {
       const r = await fetch('api/people' + query, { credentials: 'same-origin', cache: 'no-store' });
       return { status: r.status, data: await r.json().catch(() => null) };
@@ -64,6 +64,33 @@
         $$('[data-by]', el).forEach((b) => b.addEventListener('click', () => { f.by = b.dataset.by; draw(); $('[data-by="' + f.by + '"]', el).focus({ preventScroll: true }); }));
       };
       draw();
+    });
+  };
+
+  // Today's leaderboard on the home page: new problems solved since your midnight. mine: { solved, aime }, your own
+  // count from this browser, which is ahead of the server for a few seconds after each answer.
+  App.hasPeople = () => !App.HOSTED && /^https?:$/.test(location.protocol);
+  const TOP = 10;
+  let dayBoard = null;          // the last answer, shown while a new one loads
+  App.dailyBoard = function (el, mine) {
+    const today = App.today();
+    const draw = ({ me, day }) => {
+      const S = App.sync;
+      const rows = S && S.user === me && S.status === 'synced'
+        ? day.filter((u) => u.user !== me).concat(mine.solved ? [{ user: me, ...mine }] : []) : day.slice();
+      rows.sort((a, b) => b.solved - a.solved || b.aime - a.aime || (a.user < b.user ? -1 : 1));
+      if (!rows.length) { el.innerHTML = '<p class="hint">Nobody has solved a new problem yet today. <a href="#/practice">Be the first</a>.</p>'; return; }
+      const line = (u) => '<tr' + (u.user === me ? ' class="lb-me"' : '') + '><td class="num">' + (1 + rows.filter((x) => x.solved > u.solved).length) + '</td><td><a href="' + profileHref(u.user) + '"><b>' + esc(u.user) + '</b></a>' +
+        (u.user === me ? ' <span class="muted">(you)</span>' : '') + '</td><td class="num">' + u.solved.toLocaleString() + '</td><td class="num">' + u.aime.toLocaleString() + '</td></tr>';
+      const own = rows.findIndex((u) => u.user === me);
+      el.innerHTML = '<div class="lb-wrap"><table class="tbl lb"><thead><tr><th class="num">#</th><th>Name</th><th class="num">Solved</th><th class="num">AIME</th></tr></thead><tbody>' +
+        rows.slice(0, TOP).map(line).join('') + (own >= TOP ? line(rows[own]) : '') + '</tbody></table></div>' +
+        (own < 0 ? '<p class="hint" style="margin:10px 0 0">Solve a new problem today to join.</p>' : '');
+    };
+    if (dayBoard && dayBoard.today === today) draw(dayBoard.data); else el.innerHTML = '<p class="hint">Loading…</p>';
+    get('?since=' + new Date().setHours(0, 0, 0, 0)).then((r) => {
+      if (r.status === 200 && r.data) { dayBoard = { today, data: r.data }; draw(r.data); }
+      else if (!dayBoard || dayBoard.today !== today) el.innerHTML = '<p class="hint">The leaderboard did not load. Reload the page to try again.</p>';
     });
   };
 

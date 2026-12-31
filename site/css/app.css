@@ -171,6 +171,18 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); co
 .hero h1 { font-size: 2rem; margin-bottom: .3em; }
 .hero .lead { font-size: 1.05rem; color: var(--fg-2); max-width: 46em; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+/* home page: days until the AIME, today's report, today's leaderboard */
+.countdown { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; margin-bottom: 20px; padding: 12px 18px; }
+.countdown b { font-size: 2rem; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.countdown span { font-size: 1.05rem; font-weight: 600; }
+.countdown .muted { font-size: 14px; font-weight: 400; margin-left: auto; }
+.daily { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+.daily.solo { grid-template-columns: minmax(0, 1fr); }
+.daily .grid { margin: 14px 0; }
+.daily .kpi { background: var(--surface-2); padding: 10px 12px; }
+.daily dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: 14px; align-items: baseline; }
+.daily dt { color: var(--fg-3); }
+.daily dd { margin: 0; }
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .kpi .v { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -367,7 +379,7 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
   .scale { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 860px) {
-  .browse, .hero, .test-layout { grid-template-columns: minmax(0, 1fr); }
+  .browse, .hero, .daily, .test-layout { grid-template-columns: minmax(0, 1fr); }
   .filters { position: static; max-height: none; }
   .test-nav { position: static; }
   .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
