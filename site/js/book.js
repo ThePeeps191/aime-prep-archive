@@ -145,11 +145,13 @@
       if (!/^s/.test(anchor)) { t.classList.remove('bk-hit'); void t.offsetWidth; t.classList.add('bk-hit'); }
     };
     if (shown && shown.n === n && el.contains(shown.el)) { jump(true); return true; }
+    App.setTitle('Chapter ' + n + ' · Three Digits');
     loading(el);
     const route = App.current;
     Promise.all([App.loadBook(), loadChapter(n)]).then(([B, C]) => {
       if (App.current !== route) return;
       if (!B || (!C && B.ch[n])) return failed(el);
+      App.setTitle(C ? 'Chapter ' + n + ': ' + B.ch[n].title + ' · ' + B.title : 'Chapter not found');
       if (!C) { el.innerHTML = '<div class="card empty">There is no chapter ' + esc(n) + '. <a href="#/book">Contents</a></div>'; return; }
       const link = (k, label) => (B.ch[k] ? '<a class="btn" href="#/book/' + k + '">' + label(B.ch[k].title) + '</a>' : '');
       const part = B.parts.find((p) => p.ch.includes(n));

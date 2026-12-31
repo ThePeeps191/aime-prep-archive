@@ -365,12 +365,13 @@
   }
 
   P.view = (el, requested) => {
-    if (!active()) return App.views.progress(el);
+    if (!active()) { App.setTitle('Your progress'); return App.views.progress(el); }
     const { file } = get(), { days } = file;
     let i = days.findIndex(d => d.date === requested);
     if (i < 0) i = currentIndex();
     const day = days[i], { count, total, stats, finished } = totals(), s = stats[i];
     const next = days.find((_, k) => k > i && !stats[k].complete) || days.find((_, k) => !stats[k].complete);
+    App.setTitle('Plan for ' + date(day.date) + ': ' + day.title);
     const extras = day.tasks.filter(t => t.optional);
     const list = optional => day.tasks.map((t, j) => !!t.optional === optional ? taskHTML(i, j, t) : '').join('');
     const link = (n, text) => days[n] ? '<a class="btn sm" href="#' + dayPath(days[n]) + '">' + text + '</a>' : '';

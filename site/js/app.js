@@ -9,33 +9,55 @@
   const App = window.App;
   const appEl = document.getElementById('app');
 
+  // The browser tab, history and bookmarks show "<page> · AIME Prep Archive".
+  App.setTitle = (page) => { document.title = page + ' · AIME Prep Archive'; };
+  function browseTitle(qs) {
+    const f = App.qsToFilters(qs);
+    const by = [...f.c.map(App.contestName), ...f.t.map((t) => App.TOPICS[t]), ...f.g.map((g) => (App.TAGS[g] || {}).name),
+      f.q && '“' + f.q + '”', f.sol && 'solutions with “' + f.sol + '”'].filter(Boolean);
+    return 'Browse problems' + (by.length ? ': ' + by.join(', ') : '');
+  }
+  function testTitle(id) {
+    const t = App.tests.get(id);
+    return t ? (t.finished ? 'Results: ' : '') + t.title : 'Test not found';
+  }
+  const longDay = (iso) => new Date(iso + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+
+  // [pattern, view, nav link to highlight, page title]. Views without a title here set their own (App.setTitle),
+  // because it comes from data that loads later.
   const routes = [
-    [/^\/?$/, () => App.views.home(appEl), 'home'],
-    [/^\/browse(?:\?(.*))?$/, (m) => App.views.browse(appEl, m[1] || ''), 'browse'],
-    [/^\/p\/([^?]+)$/, (m) => App.views.problem(appEl, decodeURIComponent(m[1])), 'browse'],
-    [/^\/topics$/, () => App.views.topics(appEl), 'topics'],
+    [/^\/?$/, () => App.views.home(appEl), 'home', 'Past problems by topic and difficulty'],
+    [/^\/browse(?:\?(.*))?$/, (m) => App.views.browse(appEl, m[1] || ''), 'browse', (m) => browseTitle(m[1])],
+    [/^\/p\/([^?]+)$/, (m) => App.views.problem(appEl, decodeURIComponent(m[1])), 'browse', (m) => {
+      const p = App.byId.get(decodeURIComponent(m[1]));
+      return p ? App.title(p) : 'Problem not found';
+    }],
+    [/^\/topics$/, () => App.views.topics(appEl), 'topics', 'Topics and sub-topics'],
     // with handouts switched off, old handout links land on Topics
-    [/^\/handouts$/, () => (App.HANDOUTS ? App.views.handouts(appEl) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics'],
-    [/^\/handout\/([^?]+)$/, (m) => (App.HANDOUTS ? App.views.handout(appEl, decodeURIComponent(m[1])) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics'],
-    [/^\/book$/, () => App.views.book(appEl), 'book'],
+    [/^\/handouts$/, () => (App.HANDOUTS ? App.views.handouts(appEl) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics', App.HANDOUTS ? 'Handouts' : 'Topics and sub-topics'],
+    [/^\/handout\/([^?]+)$/, (m) => (App.HANDOUTS ? App.views.handout(appEl, decodeURIComponent(m[1])) : App.views.topics(appEl)), App.HANDOUTS ? 'handouts' : 'topics', App.HANDOUTS ? '' : 'Topics and sub-topics'],
+    [/^\/book$/, () => App.views.book(appEl), 'book', 'Three Digits, the AIME book'],
     [/^\/book\/(\d+)(?:\/([^/?]+))?$/, (m) => App.views.bookChapter(appEl, m[1], m[2]), 'book'],
-    [/^\/papers(?:\/([^/?]+))?$/, (m) => App.views.papers(appEl, m[1]), 'papers'],
-    [/^\/paper\/([^?]+)$/, (m) => App.views.paper(appEl, decodeURIComponent(m[1])), 'papers'],
-    [/^\/practice(?:\?(.*))?$/, (m) => App.views.practice(appEl, m[1] || ''), 'practice'],
+    [/^\/papers(?:\/([^/?]+))?$/, (m) => App.views.papers(appEl, m[1]), 'papers', (m) => App.contestName(App.CONTESTS[m[1]] ? m[1] : App.CONTEST_KEYS[0]) + ' past papers'],
+    [/^\/paper\/([^?]+)$/, (m) => App.views.paper(appEl, decodeURIComponent(m[1])), 'papers', (m) => {
+      const list = App.byPaper.get(decodeURIComponent(m[1]));
+      return list ? App.title(list[0]).replace(/ #[^#]*$/, '') + ' problems' : 'Paper not found';
+    }],
+    [/^\/practice(?:\?(.*))?$/, (m) => App.views.practice(appEl, m[1] || ''), 'practice', 'Practice problems one by one'],
     // Drill was replaced by Practice: old drill links open Practice with the same topic / sub-topic
     [/^\/drill(?:\?(.*))?$/, (m) => App.navigate('/practice' + (m[1] ? '?' + m[1] : '')), 'practice'],
-    [/^\/mock$/, () => App.tests.mockView(appEl), 'mock'],
-    [/^\/mock\/(.*)$/, (m) => App.tests.sharedView(appEl, m[1]), 'mock'],
+    [/^\/mock$/, () => App.tests.mockView(appEl), 'mock', 'Build a Mock AIME'],
+    [/^\/mock\/(.*)$/, (m) => App.tests.sharedView(appEl, m[1]), 'mock', 'Shared Mock AIME'],
     [/^\/test\/([^/?]+)(?:\/(\d+))?$/, (m) => App.tests.view(appEl, m[1], m[2]), (m) => {
       const t = App.tests.get(m[1]);
       return ({ practice: 'practice', drill: 'practice', paper: 'papers' })[t && t.kind] || 'mock';
-    }],
+    }, (m) => testTitle(m[1])],
     [/^\/plan(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.plan.view(appEl, m[1]), 'plan'],
-    [/^\/progress$/, () => App.views.progress(appEl), 'progress'],
-    [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.views.history(appEl, m[1]), 'history'],
-    [/^\/leaderboard$/, () => App.views.leaderboard(appEl), 'leaderboard'],
-    [/^\/profile\/([a-z0-9._-]+)$/i, (m) => App.views.profile(appEl, m[1]), 'leaderboard'],
-    [/^\/about$/, () => App.views.about(appEl), 'about'],
+    [/^\/progress$/, () => App.views.progress(appEl), 'progress', 'Your progress'],
+    [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => App.views.history(appEl, m[1]), 'history', (m) => 'Your answer history' + (m[1] ? ': ' + longDay(m[1]) : '')],
+    [/^\/leaderboard$/, () => App.views.leaderboard(appEl), 'leaderboard', 'Leaderboard'],
+    [/^\/profile\/([a-z0-9._-]+)$/i, (m) => App.views.profile(appEl, m[1]), 'leaderboard', (m) => m[1] + '’s profile'],
+    [/^\/about$/, () => App.views.about(appEl), 'about', 'About this archive'],
   ];
 
   // ---------------------------------------------------------------- route <-> plain hash name
@@ -91,13 +113,14 @@
     if (App.plan) App.plan.beforeRoute();
     const r = App.current;
     App.keys = null;
-    for (const [re, fn, nav] of routes) {
+    for (const [re, fn, nav, title] of routes) {
       const m = r.match(re);
       if (!m) continue;
       const navKey = typeof nav === 'function' ? nav(m) : nav;
       document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
       let stay = false;                               // a view returns true when it only moved within its page
       try {
+        if (title) App.setTitle(typeof title === 'function' ? title(m) : title);
         stay = fn(m) === true;
         if (App.plan) App.plan.afterRoute(appEl);
       } catch (e) {
@@ -110,6 +133,7 @@
       document.getElementById('nav').classList.remove('open');
       return;
     }
+    App.setTitle('Page not found');
     appEl.innerHTML = '<div class="card empty">Page not found. <a href="#/">Home</a></div>';
   }
   App.route = render;

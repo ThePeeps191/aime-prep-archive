@@ -48,12 +48,14 @@
 
   // ================================================================ one handout
   V.handout = function (el, slug) {
+    App.setTitle('Handout');
     loading(el);
     const route = App.current;
     App.loadHandouts().then((H) => {
       if (App.current !== route) return;
       if (!H) return failed(el);
       const h = H.items[slug];
+      App.setTitle(h ? h.name + ' handout' : 'Handout not found');
       if (!h) { el.innerHTML = '<div class="card empty">Handout not found. <a href="#/handouts">All handouts</a></div>'; return; }
       const k = H.order.indexOf(slug);
       const prev = H.items[H.order[k - 1]];

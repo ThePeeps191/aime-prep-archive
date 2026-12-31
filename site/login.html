@@ -56,6 +56,7 @@
     $('tabLogin').setAttribute('aria-selected', m === 'login');
     $('tabSignup').setAttribute('aria-selected', m === 'signup');
     $('submit').textContent = m === 'login' ? 'Sign in' : 'Create account';
+    document.title = $('submit').textContent + ' · AIME Prep Archive';
     $('pass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
     $('hint').textContent = m === 'login'
       ? 'Your progress is saved to your account and follows you to other devices.'
