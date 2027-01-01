@@ -2,7 +2,8 @@
  *
  * The rows come from the result logs of the attempts, h = [[time, 'c' | 'w' | 'r', answer?], ...]. Answers
  * are logged since this page exists; for older entries the answer is taken from the test or practice session they
- * belong to. Results that only a saved test knows about are added from that test.
+ * belong to. Looking at the same problem's answer again adds no row (App.countedHist).
+ * Results that only a saved test knows about are added from that test.
  * The activity calendar, the day streak and the daily report on the home page (daily.js) count these same rows.
  */
 (function () {
@@ -28,7 +29,7 @@
     for (const [id, a] of Object.entries(st.attempts)) {
       const p = App.byId.get(id);
       if (!p) continue;
-      const h = Array.isArray(a.h) ? a.h : [];
+      const h = App.countedHist(a);
       const own = byProblem.get(id) || [];
       h.forEach((e, k) => {
         // an answer the checker couldn't judge is logged when you mark it, maybe long after the test

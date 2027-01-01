@@ -122,6 +122,13 @@
     h.push(ans ? [Date.now(), code, ans] : [Date.now(), code]);
     a.h = h.slice(-HIST_MAX);
   };
+  // The log as it is shown and counted: looking at a problem's answer counts once, the first time. The log itself
+  // keeps every reveal, because the merge rules below go by their times. Clearing the result starts over.
+  App.countedHist = function (a) {
+    const h = a && Array.isArray(a.h) ? a.h : [];
+    const first = h.findIndex((e) => e[1] === 'r');
+    return h.filter((e, k) => e[1] !== 'r' || k === first);
+  };
   App.mergeHist = function (x, y) {
     const seen = new Map();
     for (const e of [...(x || []), ...(y || [])]) {

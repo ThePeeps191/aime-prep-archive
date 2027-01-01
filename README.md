@@ -37,6 +37,7 @@ tagged as proofs. Problems that a contest reused across rounds
   solution PDF at the right page, notes, a star, similar problems, and the rest of the same paper. A banner under
   the title shows your record with the problem: new, opened before, solved (when, and whether on the first try),
   got wrong, or answer revealed, plus a short history of your results (each attempt keeps its last 200 in `h`).
+  Revealing the same problem's answer again is not counted or listed a second time, unless you clear its result first.
   **Clear result** in the banner forgets them; the star and note stay. You can also mark a problem yourself as
   solved, missed or revealed. **Mark as revealed** doesn't show the answer, and it replaces an earlier solved or
   missed result (its time is kept in `rv`); opening the answer or a solution never does.

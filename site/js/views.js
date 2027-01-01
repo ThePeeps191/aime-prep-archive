@@ -530,7 +530,8 @@
       if (lastOf('r') > lastOf('w')) bits.push('then looked at the answer');
     } else if (s === 'r') {
       cls = 'warn'; icon = '?'; head = count('c') ? 'You marked this as revealed' : 'You looked at the answer without solving it';
-      if (lastOf('r')) bits.push(day(lastOf('r')));
+      const when = a.rv || (h.find((e) => e[1] === 'r') || [0])[0];       // when you marked it, or first looked
+      if (when) bits.push(day(when));
       if (count('c')) bits.push('solved it before that');
     } else if (seenBefore) {
       cls = 'plain'; icon = '·'; head = "You opened this before but didn't answer it";
@@ -541,8 +542,8 @@
     }
     const meta = bits.filter(Boolean).join(' · ');
     const label = { c: 'Right', w: 'Wrong', r: 'Answer revealed' };
-    const shown = h.slice(-8);
-    const steps = h.length > 1 ? '<div class="past-steps">' + (h.length > shown.length ? '<span class="muted">' + (h.length - shown.length) + ' earlier ·</span>' : '') +
+    const counted = App.countedHist(a), shown = counted.slice(-8);
+    const steps = counted.length > 1 ? '<div class="past-steps">' + (counted.length > shown.length ? '<span class="muted">' + (counted.length - shown.length) + ' earlier ·</span>' : '') +
       shown.map((e) => '<span class="past-step ps-' + e[1] + '" title="' + label[e[1]] + (e[2] ? ': ' + esc(e[2]) : '') + ' · ' + esc(new Date(e[0]).toLocaleString()) + '">' +
         { c: '✓', w: '✗', r: '?' }[e[1]] + ' ' + esc(day(e[0])) + '</span>').join('') + '</div>' : '';
     return '<div class="past past-' + cls + '"><span class="past-icon" aria-hidden="true">' + icon + '</span>' +
